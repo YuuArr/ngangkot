@@ -1,6 +1,6 @@
-# Angkot Bandung
+# Ngangkot
 
-Peta interaktif dan simulasi 37 trayek angkot Kota Bandung. Semua jalur diambil dari data asli OpenStreetMap, bukan digambar manual.
+Ngangkot adalah peta interaktif dan simulasi 37 trayek angkot Kota Bandung. Semua jalur diambil dari data asli OpenStreetMap, bukan digambar manual.
 
 ![Semua trayek angkot berjalan di peta Bandung](docs/semua-trayek.webp)
 

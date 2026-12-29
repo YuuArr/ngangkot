@@ -3,7 +3,7 @@ import '@fontsource-variable/plus-jakarta-sans'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Angkot Bandung: peta dan simulasi trayek',
+  title: 'Ngangkot: peta dan simulasi trayek angkot Bandung',
   description:
     'Peta interaktif 37 trayek angkot Kota Bandung dari data OpenStreetMap. Lihat jalur, jalan dan tempat yang dilewati, dan tonton simulasi angkot bergerak.',
 }

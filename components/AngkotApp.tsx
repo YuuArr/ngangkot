@@ -89,7 +89,7 @@ export default function AngkotApp() {
     <div className="app">
       <aside className="sidebar">
         <header className="top">
-          <h1>Angkot Bandung</h1>
+          <h1>Ngangkot</h1>
           <p className="sub">Peta dan simulasi trayek angkot Kota Bandung dari data OpenStreetMap.</p>
           <div className="tabs" role="tablist">
             <button role="tab" aria-selected={tab === 'list'} onClick={() => { setTab('list'); setStreet(null) }}>
