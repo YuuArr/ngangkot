@@ -1,0 +1,947 @@
+{
+  "keterangan": "Pembanding untuk data OpenStreetMap. namaLapangan dari peta Transport for Bandung bersama Dishub Kota Bandung; catatan dan cekJalan dari daftar jalan infobdg. cekJalan dibuat dengan mencocokkan nama jalan secara otomatis, jadi angka kecocokan adalah perkiraan.",
+  "sumber": {
+    "fdtb": {
+      "nama": "Peta Angkutan Kota Bandung, Transport for Bandung bersama Dishub Kota Bandung",
+      "tanggal": "2023-06",
+      "url": "https://transportforbandung.org/assets/peta/Peta_Angkot_Bandung.pdf"
+    },
+    "infobdg": {
+      "nama": "Trayek Angkot, infobdg.com",
+      "diakses": "2026-12-29",
+      "url": "https://www.infobdg.com/v2/info-kota/transportasi/trayek-angkot-bandung/"
+    }
+  },
+  "trayek": {
+    "01A": {
+      "namaLapangan": [
+        "Kalapa – Cicaheum via Binong"
+      ],
+      "catatan": [
+        {
+          "teks": "Beroperasi 24 jam.",
+          "sumber": "infobdg"
+        }
+      ],
+      "cekJalan": [
+        {
+          "arah": "Abdul Muis → Cicaheum via Binong",
+          "cocok": 13,
+          "jumlah": 16,
+          "tidakAda": [
+            "Jl. Buah Batu",
+            "Jl. Banteng",
+            "Jl. Sancang"
+          ]
+        },
+        {
+          "arah": "Cicaheum via Binong → Abdul Muis",
+          "cocok": 16,
+          "jumlah": 17,
+          "tidakAda": [
+            "Jl. Jakarta"
+          ]
+        }
+      ]
+    },
+    "01B": {
+      "namaLapangan": [
+        "Kalapa – Cicaheum via Aceh"
+      ],
+      "catatan": [
+        {
+          "teks": "Beroperasi pukul 05.00–19.00.",
+          "sumber": "infobdg"
+        }
+      ],
+      "cekJalan": [
+        {
+          "arah": "Abdul Muis → Cicaheum via Aceh",
+          "cocok": 14,
+          "jumlah": 14,
+          "tidakAda": []
+        },
+        {
+          "arah": "Cicaheum → Abdul Muis via Aceh",
+          "cocok": 12,
+          "jumlah": 13,
+          "tidakAda": [
+            "Jl. Cikutra"
+          ]
+        }
+      ]
+    },
+    "02": {
+      "namaLapangan": [
+        "Kalapa – Dago"
+      ],
+      "catatan": [
+        {
+          "teks": "Beroperasi 24 jam.",
+          "sumber": "infobdg"
+        }
+      ],
+      "cekJalan": [
+        {
+          "arah": "Abdul Muis → Dago",
+          "cocok": 13,
+          "jumlah": 14,
+          "tidakAda": [
+            "Jl. Sulawesi"
+          ]
+        },
+        {
+          "arah": "Dago → Abdul Muis",
+          "cocok": 9,
+          "jumlah": 12,
+          "tidakAda": [
+            "Jl. Sultan Agung",
+            "Jl. Trunojoyo",
+            "Jl. RE. Martadinata"
+          ]
+        }
+      ]
+    },
+    "03": {
+      "namaLapangan": [
+        "Kalapa – Ledeng"
+      ],
+      "cekJalan": [
+        {
+          "arah": "Abdul Muis → Ledeng",
+          "cocok": 17,
+          "jumlah": 19,
+          "tidakAda": [
+            "Jl. Aceh",
+            "Jl. Karang Sari"
+          ]
+        },
+        {
+          "arah": "Ledeng → Abdul Muis",
+          "cocok": 14,
+          "jumlah": 14,
+          "tidakAda": []
+        }
+      ]
+    },
+    "04": {
+      "namaLapangan": [
+        "Kalapa – Elang"
+      ],
+      "cekJalan": [
+        {
+          "arah": "Abdul Muis → Elang",
+          "cocok": 11,
+          "jumlah": 18,
+          "tidakAda": [
+            "Jl. Nawawi",
+            "Jl. Aksan",
+            "Jl. Bojong Raya",
+            "Jl. Cijerah",
+            "Jl. Sudirman",
+            "Jl. Rajawali Barat",
+            "Jl. Elang"
+          ]
+        },
+        {
+          "arah": "Elang → Abdul Muis",
+          "cocok": 8,
+          "jumlah": 10,
+          "tidakAda": [
+            "Jl. Sukarno-Hatta",
+            "Jl. Situ Aksan"
+          ]
+        }
+      ]
+    },
+    "05": {
+      "cekJalan": [
+        {
+          "arah": "Cicaheum → Ledeng",
+          "cocok": 12,
+          "jumlah": 14,
+          "tidakAda": [
+            "Jl. Cipaganti",
+            "Jl. Karang Sari"
+          ]
+        },
+        {
+          "arah": "Ledeng → Cicaheum",
+          "cocok": 10,
+          "jumlah": 12,
+          "tidakAda": [
+            "Jl. Sumur Bandung",
+            "Jl. Cikutra"
+          ]
+        }
+      ]
+    },
+    "06": {
+      "cekJalan": [
+        {
+          "arah": "Cicaheum → Ciroyom",
+          "cocok": 12,
+          "jumlah": 14,
+          "tidakAda": [
+            "Jl. Abdul Rahman Saleh",
+            "Jl. Garuda"
+          ]
+        },
+        {
+          "arah": "Ciroyom → Cicaheum",
+          "cocok": 11,
+          "jumlah": 14,
+          "tidakAda": [
+            "Jl. Eyckman",
+            "Jl. Cipaganti",
+            "Jl. Japati"
+          ]
+        }
+      ]
+    },
+    "07": {
+      "namaLapangan": [
+        "Gasibu – Ciwastra"
+      ],
+      "catatan": [
+        {
+          "teks": "Rute penuh dari Cicaheum hampir tidak pernah dilewati; di lapangan angkot ini dikenal sebagai Gasibu – Ciwastra.",
+          "sumber": "infobdg"
+        }
+      ],
+      "cekJalan": [
+        {
+          "arah": "Cicaheum → Ciwastra",
+          "cocok": 7,
+          "jumlah": 10,
+          "tidakAda": [
+            "Jl. Surapati (Suci)",
+            "Jl. Ahmad Yani",
+            "Jl. Ciwastra"
+          ]
+        },
+        {
+          "arah": "Ciwastra → Cicaheum",
+          "cocok": 7,
+          "jumlah": 9,
+          "tidakAda": [
+            "Jl. Ciwastra",
+            "Jl. Surapati (Suci)"
+          ]
+        }
+      ]
+    },
+    "08": {
+      "namaLapangan": [
+        "Kiara Artha – Leuwipanjang"
+      ],
+      "catatan": [
+        {
+          "teks": "Rute penuh Cicaheum – Cibaduyut hampir tidak pernah dilewati; di lapangan angkot ini dikenal sebagai Kiara Artha – Leuwipanjang.",
+          "sumber": "infobdg"
+        }
+      ],
+      "cekJalan": [
+        {
+          "arah": "Cibaduyut → Cicaheum",
+          "cocok": 3,
+          "jumlah": 5,
+          "tidakAda": [
+            "Jl. Cibaduyut",
+            "Jl. Kopo"
+          ]
+        },
+        {
+          "arah": "Cicaheum → Cibaduyut",
+          "cocok": 3,
+          "jumlah": 5,
+          "tidakAda": [
+            "Jl. Kopo",
+            "Jl. Cibaduyut"
+          ]
+        }
+      ]
+    },
+    "09": {
+      "cekJalan": [
+        {
+          "arah": "Dago → Stasiun Hall",
+          "cocok": 5,
+          "jumlah": 6,
+          "tidakAda": [
+            "Jl. Stasiun Barat (Stasiun Bandung)"
+          ]
+        },
+        {
+          "arah": "Stasiun Hall → Dago",
+          "cocok": 5,
+          "jumlah": 6,
+          "tidakAda": [
+            "Jl. Stasiun Barat (Stasiun Bandung)"
+          ]
+        }
+      ]
+    },
+    "10": {
+      "cekJalan": [
+        {
+          "arah": "Sadang Serang → Stasiun Hall",
+          "cocok": 14,
+          "jumlah": 17,
+          "tidakAda": [
+            "Jl. Kebon Jukut",
+            "Jl. Kebon Kawung",
+            "Jl. Pasir Kaliki"
+          ]
+        },
+        {
+          "arah": "Stasiun Hall → Sadang Serang",
+          "cocok": 13,
+          "jumlah": 13,
+          "tidakAda": []
+        }
+      ]
+    },
+    "11A": {
+      "namaLapangan": [
+        "Stasiun Hall – Sederhana"
+      ]
+    },
+    "11B": {
+      "cekJalan": [
+        {
+          "arah": "Ciumbuleuit → Stasiun Hall",
+          "cocok": 8,
+          "jumlah": 14,
+          "tidakAda": [
+            "Jl. Bapa Husen",
+            "Jl. Sederhana",
+            "Jl. Pasir Kaliki",
+            "Jl. Rivai",
+            "Jl. Cipto",
+            "Jl. Pasir Kaliki"
+          ]
+        },
+        {
+          "arah": "Stasiun Hall → Ciumbuleuit",
+          "cocok": 12,
+          "jumlah": 15,
+          "tidakAda": [
+            "Jl. Eyckman",
+            "Jl. Sederhana",
+            "Jl. Sempuna"
+          ]
+        }
+      ]
+    },
+    "12": {
+      "cekJalan": [
+        {
+          "arah": "Gede Bage → Stasiun Hall",
+          "cocok": 21,
+          "jumlah": 22,
+          "tidakAda": [
+            "Jl. Pasir Kaliki"
+          ]
+        },
+        {
+          "arah": "Stasiun Hall → Gede Bage",
+          "cocok": 18,
+          "jumlah": 23,
+          "tidakAda": [
+            "Jl. Dulatip",
+            "Jl. Sunda",
+            "Jl. Veteran",
+            "Jl. Burangrang",
+            "Jl. Halimun"
+          ]
+        }
+      ]
+    },
+    "13": {
+      "cekJalan": [
+        {
+          "arah": "Sarijadi → Stasiun Hall",
+          "cocok": 9,
+          "jumlah": 13,
+          "tidakAda": [
+            "Jl. Sari Asih (Sarijadi)",
+            "Jl. Sari Rasa (Sarijadi)",
+            "Jl. Pasir Kaliki",
+            "Jl. Pasir Kaliki"
+          ]
+        },
+        {
+          "arah": "Stasiun Hall → Sarijadi",
+          "cocok": 10,
+          "jumlah": 13,
+          "tidakAda": [
+            "Jl. Pasir Kaliki",
+            "Jl. Sari Rasa (Sarijadi)",
+            "Jl. Sari Asih (Sarijadi)"
+          ]
+        }
+      ]
+    },
+    "14": {
+      "cekJalan": [
+        {
+          "arah": "Gunung Batu → Stasiun Hall",
+          "cocok": 10,
+          "jumlah": 12,
+          "tidakAda": [
+            "Jl. Westhoff",
+            "Jl. Pasir Kaliki"
+          ]
+        },
+        {
+          "arah": "Stasiun Hall → Gunung Batu",
+          "cocok": 11,
+          "jumlah": 14,
+          "tidakAda": [
+            "Jl. Rum",
+            "Jl. Otten",
+            "Jl. Westhoff"
+          ]
+        }
+      ]
+    },
+    "15": {
+      "cekJalan": [
+        {
+          "arah": "Ledeng → Margahayu",
+          "cocok": 12,
+          "jumlah": 14,
+          "tidakAda": [
+            "Jl. Karang Sari",
+            "Jl. Sukajadi"
+          ]
+        },
+        {
+          "arah": "Margahayu → Ledeng",
+          "cocok": 15,
+          "jumlah": 17,
+          "tidakAda": [
+            "Jl. Cicendo",
+            "Jl. Karang Sari"
+          ]
+        }
+      ]
+    },
+    "16": {
+      "cekJalan": [
+        {
+          "arah": "Dago → Riung Bandung",
+          "cocok": 11,
+          "jumlah": 15,
+          "tidakAda": [
+            "Jl. Laswi",
+            "Jl. Sukabumi",
+            "Jl. Cipamolokan (Riung Bandung)",
+            "Jl. Riung Bandung"
+          ]
+        },
+        {
+          "arah": "Riung Bandung → Dago",
+          "cocok": 16,
+          "jumlah": 19,
+          "tidakAda": [
+            "Jl. Riung Bandung",
+            "Jl. Cipamolokan (Riung Bandung)",
+            "Jl. Gudang Utara"
+          ]
+        }
+      ]
+    },
+    "17": {
+      "cekJalan": [
+        {
+          "arah": "Caringin → Dago",
+          "cocok": 16,
+          "jumlah": 20,
+          "tidakAda": [
+            "Jl. Sukamulya",
+            "Jl. Guanan",
+            "Jl. Pasir Kaliki",
+            "Jl. Cihampelas"
+          ]
+        },
+        {
+          "arah": "Dago → Caringin",
+          "cocok": 24,
+          "jumlah": 28,
+          "tidakAda": [
+            "Jl. Rivai",
+            "Jl. Pasir Kaliki",
+            "Jl. Supadio",
+            "Jl. Sukamulya"
+          ]
+        }
+      ]
+    },
+    "18": {
+      "namaLapangan": [
+        "Panghegar Permai – Dipatiukur – Dago"
+      ],
+      "cekJalan": [
+        {
+          "arah": "Dipati Ukur → Panghegar",
+          "cocok": 12,
+          "jumlah": 15,
+          "tidakAda": [
+            "Jl. Hasanudin",
+            "Jl. Ir. H. Juanda",
+            "Jl. Ganesha"
+          ]
+        },
+        {
+          "arah": "Panghegar → Dipati Ukur",
+          "cocok": 12,
+          "jumlah": 20,
+          "tidakAda": [
+            "Jl. Ambon",
+            "Jl. Cimanuk",
+            "Jl. Cimandiri",
+            "Jl. Cimalaya",
+            "Jl. Tamansari",
+            "Jl. Ganesha",
+            "Jl. Hasanudin",
+            "Jl. Dipati Ukur"
+          ]
+        }
+      ]
+    },
+    "19A": {
+      "cekJalan": [
+        {
+          "arah": "Ciroyom → Sarijadi",
+          "cocok": 12,
+          "jumlah": 13,
+          "tidakAda": [
+            "Jl. Baladewa"
+          ]
+        },
+        {
+          "arah": "Sarijadi → Ciroyom",
+          "cocok": 12,
+          "jumlah": 15,
+          "tidakAda": [
+            "Jl. Sukajadi",
+            "Jl. Sukamaju",
+            "Jl. Abdul Rahman Saleh"
+          ]
+        }
+      ]
+    },
+    "20": {
+      "cekJalan": [
+        {
+          "arah": "Bumi Asri → Ciroyom",
+          "cocok": 8,
+          "jumlah": 17,
+          "tidakAda": [
+            "Jl. Sudirman",
+            "Jl. Rajawali Barat",
+            "Jl. Kebon Jati",
+            "Jl. Wastu Kencana",
+            "Jl. Rivai",
+            "Jl. Cipto",
+            "Jl. Pasir Kaliki",
+            "Jl. Pajajaran",
+            "Jl. Supadio"
+          ]
+        },
+        {
+          "arah": "Ciroyom → Bumi Asri",
+          "cocok": 7,
+          "jumlah": 7,
+          "tidakAda": []
+        }
+      ]
+    },
+    "21": {
+      "cekJalan": [
+        {
+          "arah": "Cikudapateuh → Ciroyom",
+          "cocok": 13,
+          "jumlah": 20,
+          "tidakAda": [
+            "Jl. Cikudapateuh",
+            "Jl. Tarate",
+            "Jl. Laswi",
+            "Jl. Gatot Subroto",
+            "Jl. Guanan",
+            "Jl. Kebon Jati",
+            "Jl. Arjuna"
+          ]
+        },
+        {
+          "arah": "Ciroyom → Cikudapateuh",
+          "cocok": 7,
+          "jumlah": 11,
+          "tidakAda": [
+            "Jl. Arjuna",
+            "Jl. Kopo",
+            "Jl. Banteng",
+            "Jl. Cikudapateuh"
+          ]
+        }
+      ]
+    },
+    "22": {
+      "namaLapangan": [
+        "Kalapa – Buah Batu (22BB)",
+        "Sederhana – Cipagalo (22SE)"
+      ],
+      "cekJalan": [
+        {
+          "arah": "Buah Batu – Sederhana (Buah Batu – Kebon Kelapa)",
+          "cocok": 6,
+          "jumlah": 7,
+          "tidakAda": [
+            "Jl. Lengkong Kecil"
+          ]
+        },
+        {
+          "arah": "Buah Batu – Sederhana (Kebon Kelapa – Sederhana)",
+          "cocok": 15,
+          "jumlah": 17,
+          "tidakAda": [
+            "Jl. Rum",
+            "Jl. Otten"
+          ]
+        },
+        {
+          "arah": "Sederhana – Buah Batu (Sederhana – Kebon Kelapa)",
+          "cocok": 15,
+          "jumlah": 16,
+          "tidakAda": [
+            "Jl. Jurang"
+          ]
+        },
+        {
+          "arah": "Sederhana – Buah Batu (Kebon Kelapa – Buah Batu)",
+          "cocok": 5,
+          "jumlah": 7,
+          "tidakAda": [
+            "Jl. Banteng",
+            "Jl. Gajah"
+          ]
+        }
+      ]
+    },
+    "23": {
+      "cekJalan": [
+        {
+          "arah": "Cijerah → Sederhana",
+          "cocok": 10,
+          "jumlah": 11,
+          "tidakAda": [
+            "Jl. Pandu"
+          ]
+        },
+        {
+          "arah": "Sederhana → Cijerah",
+          "cocok": 8,
+          "jumlah": 8,
+          "tidakAda": []
+        }
+      ]
+    },
+    "24": {
+      "cekJalan": [
+        {
+          "arah": "Cimindi → Sederhana",
+          "cocok": 5,
+          "jumlah": 6,
+          "tidakAda": [
+            "Jl. Cipedes Kidul"
+          ]
+        },
+        {
+          "arah": "Sederhana → Cimindi",
+          "cocok": 5,
+          "jumlah": 6,
+          "tidakAda": [
+            "Jl. Cipedes Kidul"
+          ]
+        }
+      ]
+    },
+    "25": {
+      "namaLapangan": [
+        "Ciwastra – Ujungberung"
+      ],
+      "cekJalan": [
+        {
+          "arah": "Ciwastra → Ujung Berung (pulang-pergi)",
+          "cocok": 3,
+          "jumlah": 4,
+          "tidakAda": [
+            "Jl. Sukarno-Hatta"
+          ]
+        }
+      ]
+    },
+    "26": {
+      "catatan": [
+        {
+          "teks": "Beroperasi pukul 05.00–21.00.",
+          "sumber": "infobdg"
+        }
+      ],
+      "cekJalan": [
+        {
+          "arah": "Cisitu → Tegalega",
+          "cocok": 18,
+          "jumlah": 20,
+          "tidakAda": [
+            "Jl. Pasir Kaliki",
+            "Jl. Suniaraja"
+          ]
+        },
+        {
+          "arah": "Tegalega → Cisitu",
+          "cocok": 16,
+          "jumlah": 21,
+          "tidakAda": [
+            "Jl. Panjunan",
+            "Jl. Kopo",
+            "Jl. Pasir Koja",
+            "Jl. Pajagalan??",
+            "Jl. Pasir Kaliki"
+          ]
+        }
+      ]
+    },
+    "27": {
+      "cekJalan": [
+        {
+          "arah": "Cijerah → Ciwastra",
+          "cocok": 7,
+          "jumlah": 20,
+          "tidakAda": [
+            "Jl. Cijerah",
+            "Jl. Bojong Raya",
+            "Jl. Holis",
+            "Jl. Kopo",
+            "Jl. Moh. Ramdan",
+            "Jl. Sadakeling",
+            "Jl. Talaga Bodas",
+            "Jl. Martanegara",
+            "Jl. Reog",
+            "Jl. Karawitan",
+            "Jl. Kliningan",
+            "Jl. Terusan Kiara Condong",
+            "Jl. Ciwastra"
+          ]
+        },
+        {
+          "arah": "Ciwastra → Cijerah",
+          "cocok": 8,
+          "jumlah": 21,
+          "tidakAda": [
+            "Jl. Ciwastra",
+            "Jl. Terusan Kiara Condong",
+            "Jl. Kliningan",
+            "Jl. Karawitan",
+            "Jl. Reog",
+            "Jl. Martanegara",
+            "Jl. Lodaya",
+            "Jl. Sadakeling",
+            "Jl. Moh. Ramdan",
+            "Jl. Bojongloa",
+            "Jl. Holis",
+            "Jl. Bojong Raya",
+            "Jl. Cijerah"
+          ]
+        }
+      ]
+    },
+    "28": {
+      "namaLapangan": [
+        "Elang – Ujungberung"
+      ]
+    },
+    "29": {
+      "namaLapangan": [
+        "Kalapa – Mengger"
+      ]
+    },
+    "30": {
+      "namaLapangan": [
+        "Cicadas – Kalapa (30CC)",
+        "Kalapa – Elang (30EL)"
+      ],
+      "cekJalan": [
+        {
+          "arah": "Cicadas → Elang",
+          "cocok": 17,
+          "jumlah": 24,
+          "tidakAda": [
+            "Jl. Buah Batu",
+            "Jl. Gurame",
+            "Jl. Karapitan",
+            "Jl. Lengkong Kecil",
+            "Jl. Pungkur",
+            "Jl. Pasir Kaliki",
+            "Jl. Abdul Rahman Saleh"
+          ]
+        },
+        {
+          "arah": "Elang → Cicadas",
+          "cocok": 14,
+          "jumlah": 16,
+          "tidakAda": [
+            "Jl. Moh. Toha",
+            "Jl. Pungkur"
+          ]
+        }
+      ]
+    },
+    "31": {
+      "namaLapangan": [
+        "Antapani – Pajajaran"
+      ],
+      "catatan": [
+        {
+          "teks": "Beroperasi pukul 05.00–22.00 dari Antapani dan 05.00–21.00 dari Ciroyom.",
+          "sumber": "infobdg"
+        }
+      ],
+      "cekJalan": [
+        {
+          "arah": "Antapani → Ciroyom",
+          "cocok": 17,
+          "jumlah": 21,
+          "tidakAda": [
+            "Jl. Pasir Kaliki",
+            "Jl. Abdul Rahman Saleh",
+            "Jl. Garuda",
+            "Jl. Ciroyom"
+          ]
+        },
+        {
+          "arah": "Ciroyom → Antapani",
+          "cocok": 16,
+          "jumlah": 18,
+          "tidakAda": [
+            "Jl. Ciroyom",
+            "Jl. Arjuna"
+          ]
+        }
+      ]
+    },
+    "32": {
+      "cekJalan": [
+        {
+          "arah": "Cibiru → Cicadas",
+          "cocok": 4,
+          "jumlah": 4,
+          "tidakAda": []
+        },
+        {
+          "arah": "Cicadas → Cibiru",
+          "cocok": 2,
+          "jumlah": 2,
+          "tidakAda": []
+        }
+      ]
+    },
+    "33": {
+      "namaLapangan": [
+        "Gedebage – Simpang Dago"
+      ],
+      "catatan": [
+        {
+          "teks": "Beroperasi pukul 05.00–21.00 dan tidak selalu melewati seluruh rute.",
+          "sumber": "infobdg"
+        }
+      ],
+      "cekJalan": [
+        {
+          "arah": "Panyileukan – Sekemirung (Gedebage – Simpang Dago)",
+          "cocok": 10,
+          "jumlah": 11,
+          "tidakAda": [
+            "Jl. Ir. H. Juanda"
+          ]
+        },
+        {
+          "arah": "Sekemirung – Panyileukan (Simpang Dago – Gedebage)",
+          "cocok": 8,
+          "jumlah": 9,
+          "tidakAda": [
+            "Jl. Ir. H. Juanda"
+          ]
+        }
+      ]
+    },
+    "34": {
+      "cekJalan": [
+        {
+          "arah": "Caringin → Sadang Serang",
+          "cocok": 16,
+          "jumlah": 18,
+          "tidakAda": [
+            "Jl. Pandu",
+            "Jl. TB. Ismail"
+          ]
+        },
+        {
+          "arah": "Sadang Serang → Caringin",
+          "cocok": 19,
+          "jumlah": 23,
+          "tidakAda": [
+            "Jl. Serang Serang",
+            "Jl. Pasir Kaliki",
+            "Jl. Kresna",
+            "Jl. Bima"
+          ]
+        }
+      ]
+    },
+    "35": {
+      "namaLapangan": [
+        "Cibaduyut – Kalapa (35CB)",
+        "Kalapa – Karang Setra (35KS)"
+      ],
+      "cekJalan": [
+        {
+          "arah": "Cibaduyut – Karang Setra (Cibaduyut – Kebon Kalapa)",
+          "cocok": 4,
+          "jumlah": 6,
+          "tidakAda": [
+            "Jl. Bojongloa",
+            "Jl. BKR"
+          ]
+        },
+        {
+          "arah": "Cibaduyut – Karang Setra (Kebon Kalapa – Karang Setra)",
+          "cocok": 3,
+          "jumlah": 5,
+          "tidakAda": [
+            "Jl. Pasir Koja",
+            "Jl. Pajagalan"
+          ]
+        },
+        {
+          "arah": "Karang Setra – Cibaduyut (Karang Setra – Kebon Kalapa)",
+          "cocok": 9,
+          "jumlah": 10,
+          "tidakAda": [
+            "Jl. Pasir Koja"
+          ]
+        },
+        {
+          "arah": "Karang Setra – Cibaduyut (Kebon Kalapa – Cibaduyut)",
+          "cocok": 3,
+          "jumlah": 4,
+          "tidakAda": [
+            "Jl. Bojongloa"
+          ]
+        }
+      ]
+    }
+  }
+}

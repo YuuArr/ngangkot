@@ -44,6 +44,7 @@ export default function RouteDetail({ data, route, dir, progressM, onDir, onBack
         <RouteChip route={route} large />
         <h2>{route.title}</h2>
       </header>
+      {route.knownAs && <p className="known">Di lapangan disebut {route.knownAs.join(' atau ')}.</p>}
 
       {route.directions.length > 1 && (
         <div className="dirs" role="group" aria-label="Pilih arah">
@@ -101,10 +102,46 @@ export default function RouteDetail({ data, route, dir, progressM, onDir, onBack
         <li className="end">Sampai di {ends.to}</li>
       </ol>
 
+      {(route.notes?.length || route.checks?.length) && (
+        <section aria-labelledby="cek">
+          <h3 id="cek">Dibandingkan dengan sumber lain</h3>
+          {route.notes?.map(n => (
+            <p className="warn" key={n.text}>
+              {n.text} <SourceLink data={data} id={n.source} />
+            </p>
+          ))}
+          <div className="compare">
+            {route.checks?.map(c => (
+              <div className="check" key={c.label}>
+                <b>{c.label}</b>: {c.matched} dari {c.total} jalan yang disebut infobdg juga dilewati jalur ini.
+                <div className="meter" aria-hidden="true">
+                  <i style={{ width: `${(c.matched / c.total) * 100}%` }} />
+                </div>
+                {c.missing.length > 0 && <small>Tidak ada di jalur ini: {c.missing.join(', ')}.</small>}
+              </div>
+            ))}
+          </div>
+          <p className="note">
+            Perbedaan bisa berarti rute sudah berubah, salah satu sumber keliru, atau nama jalannya berbeda. Pencocokan nama jalan dilakukan
+            otomatis. <SourceLink data={data} id="infobdg" />
+          </p>
+        </section>
+      )}
+
       <p className="note">
         Waktu tempuh memakai kecepatan rata-rata 20 km/jam, belum termasuk macet dan ngetem. Warna garis mengikuti data
         OpenStreetMap, belum tentu sama dengan warna cat angkotnya.
       </p>
     </>
+  )
+}
+
+function SourceLink({ data, id }: { data: AngkotData; id: string }) {
+  const src = data.sources?.[id]
+  if (!src) return null
+  return (
+    <a href={src.url} target="_blank" rel="noopener noreferrer">
+      Sumber: {src.name}
+    </a>
   )
 }

@@ -8,6 +8,7 @@
  * Node di balik proxy perlu NODE_USE_ENV_PROXY=1 agar fetch memakai HTTPS_PROXY.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { attachComparison, parseComparison } from '../lib/comparison'
 import { buildData, isCityAngkot, type OsmElement } from '../lib/osm'
 
 const OVERPASS_URL = process.env.OVERPASS_URL ?? 'https://overpass-api.de/api/interpreter'
@@ -15,6 +16,7 @@ const BBOX = '-7.00,107.50,-6.83,107.76' // selatan, barat, utara, timur
 const OUT = new URL('../public/data/angkot.json', import.meta.url)
 const CACHE = new URL('../.cache/osm/', import.meta.url)
 const CACHED = process.argv.includes('--cached')
+const COMPARISON = new URL('../data/sumber-lain.json', import.meta.url)
 
 /** Mengambil dari Overpass dan menyimpan jawabannya, atau membaca simpanan bila --cached. */
 async function cachedOverpass(name: string, query: string): Promise<OsmElement[]> {
@@ -87,7 +89,8 @@ async function main() {
   ]
   const pois = await cachedOverpass('pois', `[out:json][timeout:170];(${poiFilters.map(f => `${f}(${BBOX});`).join('')});out center tags;`)
 
-  const data = buildData(relations, wayTags, pois, new Date().toISOString())
+  const comparison = parseComparison(JSON.parse(await readFile(COMPARISON, 'utf8')))
+  const data = attachComparison(buildData(relations, wayTags, pois, new Date().toISOString()), comparison)
   await mkdir(new URL('.', OUT), { recursive: true })
   await writeFile(OUT, JSON.stringify(data))
   const broken = data.routes.flatMap(r => r.directions.filter(d => d.gaps > 0).map(d => `${r.ref} ${d.name} (${d.gaps} celah)`))

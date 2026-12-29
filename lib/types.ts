@@ -33,11 +33,38 @@ export interface RouteDirection {
   pois: PoiStop[]
 }
 
+/** Catatan lapangan tentang satu trayek dari sumber selain OpenStreetMap. */
+export interface FieldNote {
+  text: string
+  /** Kunci ke `AngkotData.sources`. */
+  source: string
+}
+
+/** Hasil mencocokkan daftar jalan dari sumber lain dengan jalan yang dilewati jalur OSM. */
+export interface StreetCheck {
+  label: string
+  matched: number
+  total: number
+  /** Jalan yang disebut sumber lain tetapi tidak ada di jalur OSM. */
+  missing: string[]
+}
+
 export interface RouteLine {
   ref: string
   title: string
   colour: string
   directions: RouteDirection[]
+  /** Nama yang dipakai di lapangan bila berbeda dari nama trayek resmi. */
+  knownAs?: string[]
+  notes?: FieldNote[]
+  checks?: StreetCheck[]
+}
+
+export interface SourceInfo {
+  name: string
+  url: string
+  /** Tanggal terbit atau tanggal diakses, YYYY-MM atau YYYY-MM-DD. */
+  date: string
 }
 
 export interface AngkotData {
@@ -46,4 +73,6 @@ export interface AngkotData {
   license: string
   pois: Poi[]
   routes: RouteLine[]
+  /** Sumber pembanding untuk `knownAs`, `notes` dan `checks`. */
+  sources?: Record<string, SourceInfo>
 }
