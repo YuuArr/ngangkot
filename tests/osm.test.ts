@@ -2,6 +2,10 @@ import { describe, expect, test } from 'vitest'
 import { buildData, cleanName, compareRefs, isCityAngkot, normalizeRef, parsePois, type OsmElement } from '../lib/osm'
 
 describe('isCityAngkot', () => {
+  test('memakai tag network bila ada', () => {
+    expect(isCityAngkot({ ref: 'KPAD', name: 'Rute Angkot Gegerkalong Girang-KPAD', network: 'Angkot Kota Bandung' })).toBe(true)
+    expect(isCityAngkot({ ref: '08', name: 'Rute Angkot Cangkuang-Leuwipanjang', network: 'Angkot Lintas Bandung Raya' })).toBe(false)
+  })
   test('menerima angkot kota bernomor', () => {
     expect(isCityAngkot({ ref: '02', name: 'Rute Angkot 02. Abdul Muis → Dago' })).toBe(true)
     expect(isCityAngkot({ ref: '11A', name: 'Rute Angkot 11A. Ciumbuleuit-Stasiun Hall' })).toBe(true)
@@ -28,6 +32,18 @@ describe('normalizeRef dan compareRefs', () => {
 test('cleanName membuang awalan "Rute Angkot nn."', () => {
   expect(cleanName('Rute Angkot 02. Abdul Muis → Dago')).toBe('Abdul Muis → Dago')
   expect(cleanName('Rute Angkot 16: Dago → Riung Bandung')).toBe('Dago → Riung Bandung')
+})
+
+test('cleanName menyeragamkan pemisah arah menjadi →', () => {
+  expect(cleanName('Rute Angkot Cangkuang-Leuwipanjang')).toBe('Cangkuang → Leuwipanjang')
+  expect(cleanName('Cicaheum - Ciwastra - Derwati')).toBe('Cicaheum → Ciwastra → Derwati')
+  expect(cleanName('Sadang Serang-Stasiun Hall')).toBe('Sadang Serang → Stasiun Hall')
+  expect(cleanName('Rute Angkot KPAD-Gegerkalong Girang')).toBe('KPAD → Gegerkalong Girang')
+  expect(cleanName('Cipagalo (Kalapa) - Sederhana')).toBe('Cipagalo (Kalapa) → Sederhana')
+})
+
+test('cleanName tidak memecah nama bertanda hubung', () => {
+  expect(cleanName('Alun-alun → Ledeng')).toBe('Alun-alun → Ledeng')
 })
 
 describe('parsePois', () => {
@@ -84,4 +100,8 @@ describe('buildData', () => {
     expect(data.pois.map(p => p.name)).toEqual(['Pasar Dekat'])
     expect(d.pois).toEqual([{ poi: 0, atM: expect.any(Number) }])
   })
+})
+
+test('compareRefs menaruh nomor huruf di akhir', () => {
+  expect(['KPAD', '11B', '02', '01A', '11A'].sort(compareRefs)).toEqual(['01A', '02', '11A', '11B', 'KPAD'])
 })

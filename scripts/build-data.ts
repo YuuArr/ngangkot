@@ -29,13 +29,33 @@ async function cachedOverpass(name: string, query: string): Promise<OsmElement[]
   return elements
 }
 
+const RETRY_STATUS = new Set([429, 502, 503, 504])
+/** Relasi per permintaan; permintaan besar sering ditolak server Overpass dengan 504. */
+const CHUNK = 15
+
+/** Menjalankan kueri per kelompok id lalu menggabungkan hasilnya tanpa duplikat. */
+async function cachedChunks(name: string, ids: number[], query: (ids: number[]) => string): Promise<OsmElement[]> {
+  const file = new URL(`${name}.json`, CACHE)
+  if (CACHED) return (JSON.parse(await readFile(file, 'utf8')) as { elements: OsmElement[] }).elements
+  const seen = new Map<string, OsmElement>()
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const part = ids.slice(i, i + CHUNK)
+    console.log(`  ${name}: relasi ${i + 1}–${i + part.length} dari ${ids.length}`)
+    for (const el of await overpass(query(part))) seen.set(`${el.type}/${el.id}`, el)
+  }
+  const elements = [...seen.values()]
+  await mkdir(CACHE, { recursive: true })
+  await writeFile(file, JSON.stringify({ elements }))
+  return elements
+}
+
 async function overpass(query: string, attempt = 1): Promise<OsmElement[]> {
   const res = await fetch(OVERPASS_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'angkot-bandung-data-builder' },
     body: new URLSearchParams({ data: query }),
   })
-  if ((res.status === 429 || res.status === 504) && attempt < 4) {
+  if (RETRY_STATUS.has(res.status) && attempt < 5) {
     const wait = attempt * 20_000
     console.warn(`Overpass menjawab ${res.status}, coba lagi dalam ${wait / 1000} detik…`)
     await new Promise(r => setTimeout(r, wait))
@@ -54,8 +74,8 @@ async function main() {
   if (ids.length === 0) throw new Error('Tidak ada relasi angkot ditemukan')
   console.log(`${ids.length} relasi angkot kota`)
 
-  const relations = await cachedOverpass('geometry', `[out:json][timeout:170];relation(id:${ids.join(',')});out geom;`)
-  const wayTags = await cachedOverpass('ways', `[out:json][timeout:170];relation(id:${ids.join(',')});way(r);out tags;`)
+  const relations = await cachedChunks('geometry', ids, part => `[out:json][timeout:170];relation(id:${part.join(',')});out geom;`)
+  const wayTags = await cachedChunks('ways', ids, part => `[out:json][timeout:170];relation(id:${part.join(',')});way(r);out tags;`)
   const poiFilters = [
     'nwr["railway"="station"]["name"]',
     'nwr["amenity"="bus_station"]["name"]',

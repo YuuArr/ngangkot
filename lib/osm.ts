@@ -25,10 +25,18 @@ const POI_RADIUS_M: Record<PoiKind, number> = { stasiun: 150, terminal: 150, kam
 const NOISY_POI = /Eatboss|Supermarket|Car Free|Jurusan|Pascasarjana|Magister|PUSAT|Fakultas|Gedung|Program Studi/
 
 /** Angkot kota Bandung bernomor 01A–35. Trayek lain (Cimahi, Kab. Bandung, bus) tidak diambil. */
+export const CITY_NETWORK = 'Angkot Kota Bandung'
+
+/**
+ * Relasi angkot kota Bandung. Tag `network` dipakai bila ada, karena trayek lintas daerah
+ * (mis. "Angkot Lintas Bandung Raya") kadang memakai nomor yang sama dengan trayek kota.
+ */
 export function isCityAngkot(tags: Record<string, string> = {}): boolean {
   const ref = tags.ref ?? ''
   const name = tags.name ?? ''
-  return /^\d{1,2}[AB]?$/.test(ref) && name.includes('Angkot') && !name.startsWith('Angkot 04. ')
+  if (!ref || !name.includes('Angkot')) return false
+  if (tags.network) return tags.network === CITY_NETWORK
+  return /^\d{1,2}[AB]?$/.test(ref) && !name.startsWith('Angkot 04. ')
 }
 
 /** "1A" → "01A", "2" → "02", "16" → "16". */
@@ -38,7 +46,10 @@ export function normalizeRef(ref: string): string {
 }
 
 export function cleanName(name: string): string {
-  return name.replace(/^(Rute )?Angkot \S+?[.:]\s*/, '').trim()
+  return name
+    .replace(/^(Rute )?Angkot( \S+?[.:])?\s*/, '')
+    .replace(/\s*(?:→|=>|->)\s*|\s+-\s+|(?<=[A-Za-z)])-(?=[A-Z(])/g, ' → ')
+    .trim()
 }
 
 export function poiKind(tags: Record<string, string>): PoiKind | null {
@@ -117,8 +128,12 @@ export function buildDirection(rel: OsmElement, wayNames: Map<number, string>, p
   }
 }
 
+/** Urut nomor (01A, 02, …, 35); nomor berupa huruf seperti "KPAD" di akhir. */
 export function compareRefs(a: string, b: string): number {
-  return parseInt(a, 10) - parseInt(b, 10) || a.localeCompare(b)
+  const na = parseInt(a, 10)
+  const nb = parseInt(b, 10)
+  if (Number.isNaN(na) !== Number.isNaN(nb)) return Number.isNaN(na) ? 1 : -1
+  return (na - nb || 0) || a.localeCompare(b)
 }
 
 /** Menggabungkan arah-arah per nomor trayek dan membuang tempat yang tidak dilewati trayek mana pun. */
