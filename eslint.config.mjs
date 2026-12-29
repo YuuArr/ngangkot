@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Worker MapLibre yang disalin dari node_modules:
+    "public/maplibre/**",
   ]),
 ]);
 

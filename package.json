@@ -6,19 +6,28 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "data": "tsx scripts/build-data.ts",
+    "test": "vitest run",
+    "copy-worker": "node scripts/copy-maplibre-worker.mjs",
+    "predev": "npm run copy-worker",
+    "prebuild": "npm run copy-worker"
   },
   "dependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.1",
+    "maplibre-gl": "^6.23.1",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
-    "typescript": "^5"
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

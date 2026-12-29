@@ -1,0 +1,326 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ExpressionSpecification, GeoJSONSource, Map as MlMap, MapMouseEvent, Popup } from 'maplibre-gl'
+import { distanceAfter, prepare, vehiclesAt } from '@/lib/simulation'
+import { positionAt } from '@/lib/geo'
+import type { AngkotData, LonLat } from '@/lib/types'
+import { luminance } from './format'
+
+/** Peta dasar vektor gratis tanpa kunci API dari OpenFreeMap. */
+export const STYLE = {
+  light: 'https://tiles.openfreemap.org/styles/positron',
+  dark: 'https://tiles.openfreemap.org/styles/dark',
+}
+const FONT = ['Noto Sans Bold']
+const BANDUNG: [number, number, number, number] = [107.54, -6.99, 107.74, -6.84]
+const FRAME_MS = 50
+/** Disalin ke public/ oleh scripts/copy-maplibre-worker.mjs. */
+const WORKER_URL = '/maplibre/maplibre-gl-worker.mjs'
+
+export interface Selection {
+  ref: string
+  dir: number
+}
+
+interface Props {
+  data: AngkotData
+  selected: Selection | null
+  highlight: string[] | null
+  playing: boolean
+  /** Kelipatan waktu simulasi terhadap waktu nyata. */
+  speed: number
+  restartKey: number
+  onPick: (sel: Selection) => void
+  onProgress: (meters: number) => void
+}
+
+type Bounds = [number, number, number, number]
+const boundsOf = (lines: LonLat[][]): Bounds =>
+  lines.flat().reduce<Bounds>((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90])
+const isDarkScheme = () => typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+const featureCollection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features })
+
+/** Gambar angkot kecil (tampak atas, menghadap ke kanan) untuk satu warna. */
+function angkotImage(colour: string, dark: boolean): ImageData {
+  const w = 30, h = 16, c = document.createElement('canvas')
+  c.width = w
+  c.height = h
+  const g = c.getContext('2d')!
+  g.beginPath()
+  g.roundRect(1.5, 1.5, w - 3, h - 3, 4)
+  g.fillStyle = colour
+  g.fill()
+  g.lineWidth = 2
+  g.strokeStyle = luminance(colour) < 0.12 && dark ? '#e6e9ee' : '#16181c'
+  g.stroke()
+  g.fillStyle = 'rgba(20,30,40,.7)'
+  g.fillRect(w - 10, 4, 4, h - 8) // kaca depan
+  return g.getImageData(0, 0, w, h)
+}
+
+export default function MapView({ data, selected, highlight, playing, speed, restartKey, onPick, onProgress }: Props) {
+  const box = useRef<HTMLDivElement>(null)
+  const mapRef = useRef<MlMap | null>(null)
+  const [ready, setReady] = useState(false)
+  const prepared = useMemo(() => prepare(data.routes), [data])
+  const live = useRef({ selected, highlight, playing, speed, onProgress, onPick })
+  useEffect(() => {
+    live.current = { selected, highlight, playing, speed, onProgress, onPick }
+  })
+  const sim = useRef(0)
+
+  // ---------- data peta ----------
+  const routeFeatures = useMemo(
+    () =>
+      featureCollection(
+        prepared.map(p => ({
+          type: 'Feature',
+          properties: {
+            ref: p.route.ref,
+            dir: p.index,
+            colour: p.route.colour,
+            caseLight: '#16181c',
+            caseDark: luminance(p.route.colour) < 0.12 ? '#e6e9ee' : '#000000',
+          },
+          geometry: { type: 'LineString', coordinates: p.direction.coords },
+        })),
+      ),
+    [prepared],
+  )
+
+  // ---------- membuat peta ----------
+  useEffect(() => {
+    let cancelled = false
+    let map: MlMap | null = null
+    let popup: Popup | null = null
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+
+    import('maplibre-gl').then(maplibregl => {
+      if (cancelled || !box.current) return
+      maplibregl.setWorkerUrl(WORKER_URL)
+      const m = new maplibregl.Map({
+        container: box.current,
+        style: isDarkScheme() ? STYLE.dark : STYLE.light,
+        bounds: BANDUNG,
+        fitBoundsOptions: { padding: 20 },
+        attributionControl: { compact: true },
+        dragRotate: false,
+        pitchWithRotate: false,
+      })
+      const tip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 })
+      map = m
+      popup = tip
+      mapRef.current = m
+      m.touchZoomRotate.disableRotation()
+      m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
+
+      m.on('style.load', () => {
+        addLayers(m, routeFeatures, data)
+        setReady(true)
+        applyState(m, data, live.current.selected, live.current.highlight)
+      })
+      m.on('click', (e: MapMouseEvent) => {
+        const hit = pickAt(m, e)
+        if (hit) live.current.onPick(hit)
+      })
+      m.on('mousemove', 'routes-hit', e => {
+        m.getCanvas().style.cursor = 'pointer'
+        const refs = [...new Set((e.features ?? []).map(f => String(f.properties?.ref)))]
+        tip.setLngLat(e.lngLat).setText(`Trayek ${refs.slice(0, 6).join(', ')}${refs.length > 6 ? ` +${refs.length - 6}` : ''}`).addTo(m)
+      })
+      m.on('mouseleave', 'routes-hit', () => {
+        m.getCanvas().style.cursor = ''
+        tip.remove()
+      })
+    })
+
+    const onScheme = () => mapRef.current?.setStyle(media.matches ? STYLE.dark : STYLE.light)
+    media.addEventListener('change', onScheme)
+    return () => {
+      cancelled = true
+      media.removeEventListener('change', onScheme)
+      popup?.remove()
+      map?.remove()
+      mapRef.current = null
+    }
+  }, [data, prepared, routeFeatures])
+
+  // ---------- perubahan pilihan ----------
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map?.getSource('routes')) return
+    applyState(map, data, selected, highlight)
+  }, [ready, data, prepared, selected, highlight])
+
+  useEffect(() => {
+    sim.current = 0
+  }, [selected?.ref, selected?.dir, restartKey])
+
+  // pindahkan kamera saat pilihan berubah
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const lines = selected
+      ? data.routes.find(r => r.ref === selected.ref)!.directions.map(d => d.coords)
+      : highlight
+        ? data.routes.filter(r => highlight.includes(r.ref)).flatMap(r => r.directions.map(d => d.coords))
+        : null
+    if (lines) map.fitBounds(boundsOf(lines), { padding: 50, duration: 700, maxZoom: 15 })
+    else map.fitBounds(BANDUNG, { padding: 20, duration: 700 })
+  }, [ready, data, selected, highlight])
+
+  // ---------- animasi ----------
+  useEffect(() => {
+    let raf = 0
+    let last = performance.now()
+    let lastDraw = 0
+    let lastReport = 0
+    const tick = (now: number) => {
+      const { playing, speed, selected, highlight, onProgress } = live.current
+      if (playing) sim.current += (Math.min(100, now - last) / 1000) * speed
+      last = now
+      const map = mapRef.current
+      const src = map?.getSource('vehicles') as GeoJSONSource | undefined
+      if (src && now - lastDraw > FRAME_MS) {
+        lastDraw = now
+        if (selected) {
+          const p = prepared.find(x => x.route.ref === selected.ref && x.index === selected.dir)!
+          const d = distanceAfter(sim.current, p.length)
+          src.setData(vehicleCollection([{ ...positionAt(p.direction.coords, p.cum, d), ref: p.route.ref }], true))
+          if (now - lastReport > 250) {
+            lastReport = now
+            onProgress(d)
+          }
+        } else {
+          src.setData(vehicleCollection(vehiclesAt(prepared, sim.current, highlight ? new Set(highlight) : undefined), false))
+        }
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [prepared])
+
+  return (
+    <div className="map" ref={box} role="region" aria-label="Peta trayek angkot Bandung">
+      {!ready && <div className="loading">Memuat peta…</div>}
+    </div>
+  )
+}
+
+function vehicleCollection(list: { coord: LonLat; bearing: number; ref: string }[], big: boolean) {
+  return featureCollection(
+    list.map(v => ({
+      type: 'Feature',
+      properties: { ref: v.ref, rot: v.bearing - 90, big },
+      geometry: { type: 'Point', coordinates: v.coord },
+    })),
+  )
+}
+
+function pickAt(map: MlMap, e: MapMouseEvent): Selection | null {
+  const pad = 6
+  const feats = map.queryRenderedFeatures(
+    [
+      [e.point.x - pad, e.point.y - pad],
+      [e.point.x + pad, e.point.y + pad],
+    ],
+    { layers: ['routes-hit'] },
+  )
+  const f = feats[0]
+  return f ? { ref: String(f.properties.ref), dir: Number(f.properties.dir) } : null
+}
+
+const width = (base: number): ExpressionSpecification => ['interpolate', ['linear'], ['zoom'], 10, base * 0.6, 13, base, 16, base * 2.2]
+
+function addLayers(map: MlMap, routes: GeoJSON.FeatureCollection, data: AngkotData) {
+  const dark = isDarkScheme()
+  const empty = featureCollection([])
+  map.addSource('routes', { type: 'geojson', data: routes })
+  for (const id of ['sel', 'sel-other', 'sel-ends', 'sel-pois', 'vehicles']) map.addSource(id, { type: 'geojson', data: empty })
+
+  for (const r of data.routes) {
+    const name = `angkot-${r.ref}`
+    if (!map.hasImage(name)) map.addImage(name, angkotImage(r.colour, dark), { pixelRatio: 2 })
+  }
+
+  map.addLayer({ id: 'routes-case', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', dark ? 'caseDark' : 'caseLight'], 'line-width': width(3.6), 'line-opacity': 0.5 } })
+  map.addLayer({ id: 'routes-line', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'colour'], 'line-width': width(2.2), 'line-opacity': 0.85 } })
+  map.addLayer({ id: 'routes-hit', type: 'line', source: 'routes', paint: { 'line-color': '#000', 'line-width': 14, 'line-opacity': 0 } })
+  map.addLayer({ id: 'sel-other', type: 'line', source: 'sel-other', layout: { 'line-cap': 'round' }, paint: { 'line-color': ['get', 'colour'], 'line-width': width(2.6), 'line-opacity': 0.55, 'line-dasharray': [0.5, 2.5] } })
+  map.addLayer({ id: 'sel-case', type: 'line', source: 'sel', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'case'], 'line-width': width(8) } })
+  map.addLayer({ id: 'sel-line', type: 'line', source: 'sel', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'colour'], 'line-width': width(5.4) } })
+  map.addLayer({
+    id: 'sel-arrows',
+    type: 'symbol',
+    source: 'sel',
+    layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'text-field': '›', 'text-font': FONT, 'text-size': 20, 'text-keep-upright': false, 'text-allow-overlap': true },
+    paint: { 'text-color': ['get', 'arrow'] },
+  })
+  map.addLayer({ id: 'sel-ends', type: 'circle', source: 'sel-ends', paint: { 'circle-radius': 7, 'circle-color': dark ? '#eef0f3' : '#16181c', 'circle-stroke-width': 3, 'circle-stroke-color': dark ? '#121417' : '#ffffff' } })
+  map.addLayer({ id: 'sel-pois-dot', type: 'circle', source: 'sel-pois', paint: { 'circle-radius': 4, 'circle-color': dark ? '#eef0f3' : '#16181c', 'circle-stroke-width': 1.5, 'circle-stroke-color': dark ? '#121417' : '#ffffff' } })
+  map.addLayer({
+    id: 'sel-pois-label',
+    type: 'symbol',
+    source: 'sel-pois',
+    layout: { 'text-field': ['get', 'name'], 'text-font': FONT, 'text-size': 12, 'text-anchor': 'left', 'text-offset': [0.8, 0], 'text-optional': true },
+    paint: { 'text-color': dark ? '#eef0f3' : '#16181c', 'text-halo-color': dark ? '#121417' : '#ffffff', 'text-halo-width': 1.6 },
+  })
+  map.addLayer({
+    id: 'vehicles',
+    type: 'symbol',
+    source: 'vehicles',
+    layout: {
+      'icon-image': ['concat', 'angkot-', ['get', 'ref']],
+      'icon-rotate': ['get', 'rot'],
+      'icon-rotation-alignment': 'map',
+      'icon-allow-overlap': true,
+      'icon-ignore-placement': true,
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'big'], 1, 0.6], 16, ['case', ['get', 'big'], 1.8, 1.3]],
+    },
+  })
+}
+
+function applyState(map: MlMap, data: AngkotData, selected: Selection | null, highlight: string[] | null) {
+  const dark = isDarkScheme()
+  const set = (id: string, fc: GeoJSON.FeatureCollection) => (map.getSource(id) as GeoJSONSource | undefined)?.setData(fc)
+
+  let opacity: ExpressionSpecification | number = 0.85
+  if (selected) opacity = ['case', ['==', ['get', 'ref'], selected.ref], 0, 0.14]
+  else if (highlight) opacity = ['case', ['in', ['get', 'ref'], ['literal', highlight]], 0.95, 0.1]
+  map.setPaintProperty('routes-line', 'line-opacity', opacity)
+  map.setPaintProperty('routes-case', 'line-opacity', typeof opacity === 'number' ? 0.5 : (['*', 0.6, opacity] as ExpressionSpecification))
+  map.setFilter('routes-hit', highlight && !selected ? ['in', ['get', 'ref'], ['literal', highlight]] : null)
+
+  if (!selected) {
+    for (const id of ['sel', 'sel-other', 'sel-ends', 'sel-pois']) set(id, featureCollection([]))
+    return
+  }
+  const route = data.routes.find(r => r.ref === selected.ref)!
+  const d = route.directions[selected.dir]
+  const props = {
+    colour: route.colour,
+    case: luminance(route.colour) < 0.12 && dark ? '#e6e9ee' : '#16181c',
+    arrow: luminance(route.colour) > 0.45 ? '#111111' : '#ffffff',
+  }
+  set('sel', featureCollection([{ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: d.coords } }]))
+  set(
+    'sel-other',
+    featureCollection(
+      route.directions
+        .filter((_, i) => i !== selected.dir)
+        .map(o => ({ type: 'Feature', properties: { colour: route.colour }, geometry: { type: 'LineString', coordinates: o.coords } })),
+    ),
+  )
+  set(
+    'sel-ends',
+    featureCollection([d.coords[0], d.coords[d.coords.length - 1]].map(c => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } }))),
+  )
+  set(
+    'sel-pois',
+    featureCollection(
+      d.pois.map(p => ({ type: 'Feature', properties: { name: data.pois[p.poi].name }, geometry: { type: 'Point', coordinates: data.pois[p.poi].coord } })),
+    ),
+  )
+}

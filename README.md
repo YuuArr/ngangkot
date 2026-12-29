@@ -1,36 +1,85 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Angkot Bandung
 
-## Getting Started
+Peta interaktif dan simulasi 37 trayek angkot Kota Bandung. Semua jalur diambil dari data asli OpenStreetMap, bukan digambar manual.
 
-First, run the development server:
+![Semua trayek angkot berjalan di peta Bandung](docs/semua-trayek.webp)
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Fitur
+
+- **Semua trayek di satu peta.** 37 nomor trayek (01A sampai 35) dan 86 jalur per arah, masing-masing dengan warna resminya dari OpenStreetMap.
+- **Simulasi pergerakan.** Angkot kecil bergerak di sepanjang jalur dengan kecepatan rata-rata 20 km/jam dan jarak antarangkot sekitar 2,2 km. Kecepatan simulasi bisa diatur 30×, 60× atau 120×.
+- **Detail trayek.** Pilih trayek untuk melihat arah pergi dan pulang, panjang jalur, perkiraan waktu tempuh, urutan jalan yang dilewati, dan tempat penting di sekitarnya. Satu angkot disimulasikan dari terminal ke terminal, dan sidebar menunjukkan jalan yang sedang dilewati.
+- **Wawasan.** Jalan yang paling banyak dilewati angkot (Jl. HOS. Cokroaminoto, 16 trayek), trayek terpanjang dan terpendek. Klik nama jalan untuk menyorot semua trayek yang lewat di sana.
+- **Pencarian.** Cari dengan nomor trayek, nama jalan atau tempat (misalnya "Dago" atau "ITB").
+- **Tautan langsung.** `/#02` membuka trayek 02 dan `/#22/1` membuka arah kedua trayek 22.
+- **Mode terang dan gelap** mengikuti pengaturan perangkat, dan tampilan ponsel.
+
+| Trayek 02 Abdul Muis – Dago | Ponsel, mode gelap |
+| --- | --- |
+| ![Detail trayek 02](docs/trayek-02.webp) | ![Tampilan ponsel mode gelap](docs/ponsel-gelap.webp) |
+
+## Teknologi
+
+| Bagian | Pilihan |
+| --- | --- |
+| Framework | Next.js 16 (App Router), React 19, TypeScript |
+| Peta | MapLibre GL JS dengan peta dasar vektor OpenFreeMap (gratis, tanpa kunci API) |
+| Data | OpenStreetMap lewat Overpass API |
+| Tes | Vitest (33 tes untuk geometri, olah data OSM dan simulasi) |
+| Hosting | Situs statis, cocok untuk Vercel |
+
+## Cara kerja
+
+```
+Overpass API ──► scripts/build-data.ts ──► public/data/angkot.json ──► browser
+                  (lib/osm.ts, lib/geo.ts)    (±260 KB)                (components/, lib/simulation.ts)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+1. **Ambil data.** `scripts/build-data.ts` meminta semua relasi `route=bus|share_taxi|minibus` di sekitar Bandung ke Overpass, beserta geometri jalan, nama jalan dan tempat penting.
+2. **Saring.** Hanya angkot kota yang diambil: nomor seperti `02` atau `01A` dan nama berisi "Angkot". Trayek Sumedang dibuang.
+3. **Susun jalur.** Potongan jalan (way) di tiap relasi disambung berurutan menjadi satu garis per arah (`stitchWays`). Potongan dibalik bila perlu, dan celah lebih dari 30 m dicatat.
+4. **Ringkas.** Garis disederhanakan (Douglas-Peucker, toleransi 3 m). Setiap jalur mendapat daftar jalan berurutan dan tempat penting dalam radius 80–150 m.
+5. **Simulasi di browser.** `lib/simulation.ts` menghitung posisi setiap angkot dari waktu simulasi, panjang jalur dan jarak antarangkot. Tidak ada server: semua dihitung di browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Menjalankan
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Butuh Node.js 20 atau lebih baru.
 
-## Learn More
+```bash
+npm install
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Buka http://localhost:3000.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Perintah lain:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+npm test          # menjalankan tes Vitest
+npm run lint      # ESLint
+npm run build     # build produksi
+npm run data      # mengambil ulang data dari OpenStreetMap
+```
 
-## Deploy on Vercel
+`npm run data` menyimpan respons Overpass di `.cache/osm/`. Jika server Overpass sedang sibuk, jalankan `npm run data -- --cached` untuk membangun ulang dari cache. Server lain bisa dipakai dengan variabel `OVERPASS_URL`, misalnya `OVERPASS_URL=https://overpass.kumi.systems/api/interpreter npm run data`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deploy ke Vercel
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Push repositori ini ke GitHub.
+2. Masuk ke https://vercel.com dengan akun GitHub, pilih **Add New → Project**, lalu impor repositori ini.
+3. Biarkan pengaturan bawaan (Next.js terdeteksi otomatis) dan klik **Deploy**.
+
+Tidak perlu variabel lingkungan atau kunci API.
+
+## Keterbatasan data
+
+- Data trayek berasal dari kontributor OpenStreetMap. Jalur di lapangan bisa berbeda karena perubahan rute atau data yang belum diperbarui.
+- Trayek 29 Abdul Muis – Mengger memiliki 4 celah di data OSM.
+- Trayek 11A ke Stasiun Hall berakhir di Jl. Eijkman, kemungkinan karena data OSM belum lengkap.
+- Kecepatan 20 km/jam dan jarak antarangkot adalah asumsi simulasi, bukan jadwal resmi.
+
+## Lisensi
+
+- Kode: [MIT](LICENSE).
+- Data trayek, jalan dan tempat: © kontributor [OpenStreetMap](https://www.openstreetmap.org/copyright), dilisensikan di bawah [ODbL](https://opendatacommons.org/licenses/odbl/).
+- Peta dasar: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://openmaptiles.org), data dari OpenStreetMap.
