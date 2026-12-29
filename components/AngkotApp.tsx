@@ -129,7 +129,7 @@ export default function AngkotApp() {
   const hint = route
     ? 'Titik bulat besar menandai awal dan akhir jalur.'
     : trip
-      ? 'Garis putus-putus adalah jalan kaki, titik kuning adalah awal dan tujuan.'
+      ? 'Garis titik-titik adalah jalan kaki, bulatan hijau adalah awal dan tujuan.'
       : 'Klik garis untuk melihat trayeknya.'
 
   const openTab = (id: Tab) => {
@@ -142,7 +142,13 @@ export default function AngkotApp() {
     <div className="app">
       <aside className="sidebar">
         <header className="top">
-          <h1>Ngangkot</h1>
+          <div className="brand">
+            <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+              <circle cx="11" cy="11" r="11" fill="var(--accent)" />
+              <path d="M5 14.5h4.5l3-7H17" fill="none" stroke="var(--accent-ink)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <h1>Ngangkot</h1>
+          </div>
           <p className="sub">Peta trayek angkot Kota Bandung, lengkap dengan angkot yang bergerak.</p>
           <div className="tabs" role="tablist" aria-label="Bagian">
             {TABS.map(t => (

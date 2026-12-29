@@ -52,9 +52,12 @@ interface Props {
 type Bounds = [number, number, number, number]
 
 /** Ruang kosong di tepi peta agar jalur tidak tertutup legenda (bawah di layar lebar, atas di ponsel). */
+/** Sama dengan batas tampilan ponsel di globals.css. */
+const NARROW_QUERY = '(max-width: 820px)'
+/** Di layar lebar panel melayang menutupi sisi kiri peta, jadi kamera digeser ke kanan. */
 function cameraPadding(el: HTMLElement) {
-  const narrow = el.clientWidth < 600
-  return narrow ? { top: 96, bottom: 24, left: 24, right: 24 } : { top: 50, bottom: 170, left: 50, right: 60 }
+  const narrow = window.matchMedia(NARROW_QUERY).matches || el.clientWidth < 600
+  return narrow ? { top: 96, bottom: 24, left: 24, right: 24 } : { top: 60, bottom: 130, left: 490, right: 70 }
 }
 const boundsOf = (lines: LonLat[][]): Bounds =>
   lines.flat().reduce<Bounds>((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90])
@@ -123,7 +126,7 @@ export default function MapView({ data, selected, highlight, plan, playing, spee
         container: box.current,
         style: isDarkScheme() ? STYLE.dark : STYLE.light,
         bounds: BANDUNG,
-        fitBoundsOptions: { padding: 20 },
+        fitBoundsOptions: { padding: cameraPadding(box.current) },
         attributionControl: { compact: true },
         dragRotate: false,
         pitchWithRotate: false,
@@ -309,7 +312,7 @@ function addLayers(map: MlMap, routes: GeoJSON.FeatureCollection, data: AngkotDa
     paint: { 'text-color': dark ? '#eef0f3' : '#16181c', 'text-halo-color': dark ? '#121417' : '#ffffff', 'text-halo-width': 2 },
   })
   map.addLayer({ id: 'plan-walk', type: 'line', source: 'plan-walk', layout: { 'line-cap': 'round' }, paint: { 'line-color': dark ? '#eef0f3' : '#16181c', 'line-width': width(2.6), 'line-dasharray': [0.2, 2] } })
-  map.addLayer({ id: 'plan-ride-case', type: 'line', source: 'plan-ride', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'case'], 'line-width': width(8) } })
+  map.addLayer({ id: 'plan-ride-case', type: 'line', source: 'plan-ride', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': dark ? '#121417' : '#ffffff', 'line-width': width(9) } })
   map.addLayer({ id: 'plan-ride', type: 'line', source: 'plan-ride', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'colour'], 'line-width': width(5.4) } })
   map.addLayer({
     id: 'plan-pts',
@@ -317,9 +320,9 @@ function addLayers(map: MlMap, routes: GeoJSON.FeatureCollection, data: AngkotDa
     source: 'plan-pts',
     paint: {
       'circle-radius': ['case', ['get', 'end'], 8, 6],
-      'circle-color': ['case', ['get', 'end'], '#f2c230', dark ? '#eef0f3' : '#ffffff'],
+      'circle-color': ['case', ['get', 'end'], dark ? '#7fd3b4' : '#0f3d33', dark ? '#eef0f3' : '#ffffff'],
       'circle-stroke-width': 3,
-      'circle-stroke-color': '#16181c',
+      'circle-stroke-color': ['case', ['get', 'end'], dark ? '#121417' : '#ffffff', '#16181c'],
     },
   })
   map.addLayer({

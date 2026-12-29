@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import '@fontsource-variable/plus-jakarta-sans'
+import '@fontsource-variable/geist'
 import './globals.css'
 
 const DESCRIPTION =

@@ -6,6 +6,8 @@ import type { Poi } from '@/lib/types'
 import { POI_LABEL } from './format'
 
 interface Props {
+  /** Menentukan penanda di kotak Dari/Ke: bulatan untuk awal, kotak untuk tujuan. */
+  kind: 'from' | 'to'
   label: string
   placeholder: string
   value: Place | null
@@ -17,7 +19,7 @@ const DEBOUNCE_MS = 350
 const MIN_QUERY = 3
 
 /** Kolom pencarian tempat: hasil dari data Ngangkot muncul langsung, hasil Photon menyusul. */
-export default function PlaceField({ label, placeholder, value, pois, onChange }: Props) {
+export default function PlaceField({ kind, label, placeholder, value, pois, onChange }: Props) {
   const id = useId()
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
@@ -51,13 +53,13 @@ export default function PlaceField({ label, placeholder, value, pois, onChange }
 
   if (value) {
     return (
-      <div className="field picked">
+      <div className={`field picked ${kind}`}>
         <span className="label">{label}</span>
         <p>
           <b>{value.name}</b>
           {value.detail && <small>{value.detail}</small>}
         </p>
-        <button className="link" onClick={() => onChange(null)}>
+        <button className="link" onClick={() => onChange(null)} aria-label={`Ganti ${label.toLowerCase()}`}>
           Ganti
         </button>
       </div>
@@ -65,7 +67,7 @@ export default function PlaceField({ label, placeholder, value, pois, onChange }
   }
 
   return (
-    <div className="field">
+    <div className={`field ${kind}`}>
       <label className="label" htmlFor={id}>
         {label}
       </label>

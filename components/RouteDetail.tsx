@@ -2,7 +2,7 @@ import { indexAt } from '@/lib/geo'
 import { directionEnds } from '@/lib/insights'
 import { travelMinutes } from '@/lib/simulation'
 import type { AngkotData, RouteDirection, RouteLine } from '@/lib/types'
-import { km, POI_LABEL } from './format'
+import { km, luminance, POI_LABEL } from './format'
 import RouteChip from './RouteChip'
 
 interface Props {
@@ -29,6 +29,9 @@ function placesByStreet(data: AngkotData, d: RouteDirection): string[][] {
   return groups
 }
 
+/** Trayek sangat gelap memakai abu terang di mode gelap supaya diagram jalurnya terlihat. */
+const lineColour = (hex: string) => (luminance(hex) < 0.08 ? 'light-dark(#23272a, #d5dbd8)' : hex)
+
 export default function RouteDetail({ data, route, dir, progressM, onDir, onBack }: Props) {
   const d = route.directions[dir]
   const ends = directionEnds(d.name)
@@ -36,13 +39,16 @@ export default function RouteDetail({ data, route, dir, progressM, onDir, onBack
   const left = Math.max(0, d.lengthM - progressM)
   const places = placesByStreet(data, d)
   return (
-    <>
+    <div className="detail" style={{ ['--route' as string]: lineColour(route.colour) }}>
       <button className="back" onClick={onBack}>
         Kembali ke semua trayek
       </button>
-      <header className="sign" style={{ ['--route' as string]: route.colour }}>
+      <header className="sign">
         <RouteChip route={route} large />
-        <h2>{route.title}</h2>
+        <h2>
+          {ends.from} <span className="to">ke</span> {ends.to}
+          <small>{route.title}</small>
+        </h2>
       </header>
       {route.knownAs && <p className="known">Di lapangan disebut {route.knownAs.join(' atau ')}.</p>}
 
@@ -66,11 +72,17 @@ export default function RouteDetail({ data, route, dir, progressM, onDir, onBack
       <dl className="facts">
         <div>
           <dt>Panjang</dt>
-          <dd>{km(d.lengthM)} km</dd>
+          <dd>
+            {km(d.lengthM)}
+            <small>km</small>
+          </dd>
         </div>
         <div>
           <dt>Waktu tempuh</dt>
-          <dd>±{travelMinutes(d.lengthM)} menit</dd>
+          <dd>
+            {travelMinutes(d.lengthM)}
+            <small>mnt</small>
+          </dd>
         </div>
         <div>
           <dt>Jalan dilewati</dt>
@@ -132,7 +144,7 @@ export default function RouteDetail({ data, route, dir, progressM, onDir, onBack
         Waktu tempuh memakai kecepatan rata-rata 20 km/jam, belum termasuk macet dan ngetem. Warna garis mengikuti data
         OpenStreetMap, belum tentu sama dengan warna cat angkotnya.
       </p>
-    </>
+    </div>
   )
 }
 
