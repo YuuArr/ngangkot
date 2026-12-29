@@ -1,8 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
+import { matchRoute } from '@/lib/insights'
 import type { AngkotData } from '@/lib/types'
+import About from './About'
 import Insights from './Insights'
 import RouteDetail from './RouteDetail'
 import RouteList from './RouteList'
@@ -10,12 +12,17 @@ import type { Selection } from './MapView'
 
 const MapView = dynamic(() => import('./MapView'), { ssr: false, loading: () => <div className="loading">Memuat peta…</div> })
 
-type Tab = 'list' | 'insight'
+type Tab = 'list' | 'facts' | 'about'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'list', label: 'Trayek' },
+  { id: 'facts', label: 'Fakta' },
+  { id: 'about', label: 'Tentang' },
+]
 const SPEEDS = [30, 60, 120] as const
 
 /** Membaca "#02" atau "#22/3" dari alamat halaman. */
 function parseHash(hash: string, data: AngkotData): Selection | null {
-  const m = hash.match(/^#([0-9]{2}[AB]?)(?:\/(\d+))?$/)
+  const m = hash.match(/^#([0-9]{2}[AB]?|[A-Z]{2,6})(?:\/(\d+))?$/)
   const route = m && data.routes.find(r => r.ref === m[1])
   if (!route) return null
   return { ref: route.ref, dir: Math.min(Number(m[2] ?? 0), route.directions.length - 1) }
@@ -74,34 +81,51 @@ export default function AngkotApp() {
     return () => window.removeEventListener('keydown', onKey)
   }, [select])
 
+  const searchTerm = useDeferredValue(query.trim())
   const highlight = useMemo(() => {
-    if (!data || !street) return null
-    return data.routes.filter(r => r.directions.some(d => d.streets.some(s => s.name === street))).map(r => r.ref)
-  }, [data, street])
+    if (!data) return null
+    if (street) return data.routes.filter(r => r.directions.some(d => d.streets.some(s => s.name === street))).map(r => r.ref)
+    if (tab !== 'list' || !searchTerm) return null
+    const poiNames = data.pois.map(p => p.name)
+    const refs = data.routes.filter(r => matchRoute(r, searchTerm, poiNames)).map(r => r.ref)
+    return refs.length ? refs : null
+  }, [data, street, tab, searchTerm])
 
   if (error) return <p className="loading">Data trayek gagal dimuat ({error}). Coba muat ulang halaman.</p>
   if (!data) return <p className="loading">Memuat data trayek…</p>
 
   const route = selected && data.routes.find(r => r.ref === selected.ref)
-  const status = route ? `Simulasi trayek ${route.ref}` : highlight ? `${highlight.length} trayek lewat ${street}` : `Semua ${data.routes.length} trayek berjalan`
+  const status = route
+    ? `Mengikuti satu angkot trayek ${route.ref}`
+    : highlight
+      ? `${highlight.length} trayek lewat ${street ?? `"${searchTerm}"`}`
+      : `Semua ${data.routes.length} trayek berjalan`
+  const hint = route ? 'Titik bulat besar menandai awal dan akhir jalur.' : 'Klik garis untuk melihat trayeknya.'
+
+  const openTab = (id: Tab) => {
+    if (id !== 'list') select(null)
+    if (id !== 'facts') setStreet(null)
+    setTab(id)
+  }
 
   return (
     <div className="app">
       <aside className="sidebar">
         <header className="top">
           <h1>Ngangkot</h1>
-          <p className="sub">Peta dan simulasi trayek angkot Kota Bandung dari data OpenStreetMap.</p>
-          <div className="tabs" role="tablist">
-            <button role="tab" aria-selected={tab === 'list'} onClick={() => { setTab('list'); setStreet(null) }}>
-              Trayek
-            </button>
-            <button role="tab" aria-selected={tab === 'insight'} onClick={() => { select(null); setTab('insight') }}>
-              Wawasan
-            </button>
+          <p className="sub">Peta trayek angkot Kota Bandung, lengkap dengan angkot yang bergerak.</p>
+          <div className="tabs" role="tablist" aria-label="Bagian">
+            {TABS.map(t => (
+              <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => openTab(t.id)}>
+                {t.label}
+              </button>
+            ))}
           </div>
         </header>
         <div className="scroll" role="tabpanel">
-          {tab === 'insight' ? (
+          {tab === 'about' ? (
+            <About data={data} />
+          ) : tab === 'facts' ? (
             <Insights data={data} street={street} onStreet={setStreet} onSelect={ref => select({ ref, dir: 0 })} />
           ) : route && selected ? (
             <RouteDetail
@@ -130,17 +154,27 @@ export default function AngkotApp() {
           onProgress={setProgressM}
         />
         <div className="legend">
-          <b>{status}</b>
+          <p className="status">
+            <span className="key" aria-hidden="true" />
+            {status}
+          </p>
+          <p className="hint">{hint}</p>
           <div className="ctrls">
-            <button aria-pressed={!playing} onClick={() => setPlaying(p => !p)}>
-              {playing ? 'Jeda' : 'Putar'}
+            <button className="play" aria-pressed={!playing} onClick={() => setPlaying(p => !p)}>
+              {playing ? 'Jeda' : 'Jalankan'}
             </button>
-            {route && <button onClick={() => { setRestartKey(k => k + 1); setProgressM(0) }}>Ulang</button>}
-            {SPEEDS.map(s => (
-              <button key={s} aria-pressed={speed === s} onClick={() => setSpeed(s)}>
-                {s}×
+            {route && (
+              <button onClick={() => { setRestartKey(k => k + 1); setProgressM(0) }}>
+                Ulang dari awal
               </button>
-            ))}
+            )}
+            <span className="speed" role="group" aria-label="Kecepatan simulasi">
+              {SPEEDS.map(sp => (
+                <button key={sp} aria-pressed={speed === sp} onClick={() => setSpeed(sp)} title={`${sp} kali lebih cepat dari aslinya`}>
+                  {sp}×
+                </button>
+              ))}
+            </span>
           </div>
         </div>
       </main>

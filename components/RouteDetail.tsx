@@ -1,6 +1,7 @@
 import { indexAt } from '@/lib/geo'
+import { directionEnds } from '@/lib/insights'
 import { travelMinutes } from '@/lib/simulation'
-import type { AngkotData, RouteLine } from '@/lib/types'
+import type { AngkotData, RouteDirection, RouteLine } from '@/lib/types'
 import { km, POI_LABEL } from './format'
 import RouteChip from './RouteChip'
 
@@ -14,79 +15,94 @@ interface Props {
   onBack: () => void
 }
 
+const MAX_PLACES = 3
+
+/** Mengelompokkan tempat penting ke jalan tempat angkot berada saat melewatinya. */
+function placesByStreet(data: AngkotData, d: RouteDirection): string[][] {
+  const groups: string[][] = d.streets.map(() => [])
+  for (const p of d.pois) {
+    const i = indexAt(d.streets, p.atM)
+    const poi = data.pois[p.poi]
+    const label = `${poi.name} (${POI_LABEL[poi.kind].toLowerCase()})`
+    if (i >= 0 && groups[i].length < MAX_PLACES && !groups[i].includes(label)) groups[i].push(label)
+  }
+  return groups
+}
+
 export default function RouteDetail({ data, route, dir, progressM, onDir, onBack }: Props) {
   const d = route.directions[dir]
+  const ends = directionEnds(d.name)
   const current = indexAt(d.streets, progressM)
   const left = Math.max(0, d.lengthM - progressM)
+  const places = placesByStreet(data, d)
   return (
     <>
       <button className="back" onClick={onBack}>
-        ← Semua trayek
+        Kembali ke semua trayek
       </button>
-      <div className="dhead">
+      <header className="sign" style={{ ['--route' as string]: route.colour }}>
         <RouteChip route={route} large />
         <h2>{route.title}</h2>
-      </div>
-      {d.gaps > 0 && (
-        <div className="warn">Data jalur ini di OpenStreetMap masih terputus di {d.gaps} titik, jadi garisnya belum sepenuhnya akurat.</div>
+      </header>
+
+      {route.directions.length > 1 && (
+        <div className="dirs" role="group" aria-label="Pilih arah">
+          {route.directions.map((x, i) => (
+            <button key={x.osmId} aria-pressed={i === dir} onClick={() => onDir(i)}>
+              {x.name}
+            </button>
+          ))}
+        </div>
       )}
-      <div className="dirs" role="group" aria-label="Arah atau varian trayek">
-        {route.directions.map((x, i) => (
-          <button key={x.osmId} aria-pressed={i === dir} onClick={() => onDir(i)}>
-            {x.name}
-          </button>
-        ))}
-      </div>
-      <div className="stats">
-        <div className="stat">
-          <b>{km(d.lengthM)}</b>
-          <span>km panjang jalur</span>
+
+      {d.gaps > 0 && (
+        <p className="warn">
+          Garis trayek ini terputus di {d.gaps} titik karena datanya di OpenStreetMap belum lengkap. Bagian yang putus disambung
+          garis lurus.
+        </p>
+      )}
+
+      <dl className="facts">
+        <div>
+          <dt>Panjang</dt>
+          <dd>{km(d.lengthM)} km</dd>
         </div>
-        <div className="stat">
-          <b>±{travelMinutes(d.lengthM)}</b>
-          <span>menit tanpa macet</span>
+        <div>
+          <dt>Waktu tempuh</dt>
+          <dd>±{travelMinutes(d.lengthM)} menit</dd>
         </div>
-        <div className="stat">
-          <b>{d.streets.length}</b>
-          <span>ruas jalan</span>
+        <div>
+          <dt>Jalan dilewati</dt>
+          <dd>{d.streets.length}</dd>
         </div>
-      </div>
-      <div className="player" aria-live="polite">
-        <div className="now">
-          Angkot sedang lewat<b>{d.streets[current]?.name ?? '—'}</b>
+      </dl>
+
+      <section className="player" aria-live="polite" aria-label="Posisi angkot simulasi">
+        <p className="now">
+          Angkot sedang di <b>{d.streets[current]?.name ?? 'awal jalur'}</b>
+        </p>
+        <div className="bar" aria-hidden="true">
+          <i style={{ width: `${Math.min(100, (progressM / d.lengthM) * 100)}%` }} />
         </div>
-        <div className="bar">
-          <i style={{ width: `${(progressM / d.lengthM) * 100}%` }} />
-        </div>
-        <div className="now">
-          {km(left)} km lagi · sekitar {travelMinutes(left)} menit
-        </div>
-      </div>
-      <h3>Jalan yang dilewati</h3>
+        <p className="now">
+          {left > 50 ? `${km(left)} km lagi ke ${ends.to}, sekitar ${travelMinutes(left)} menit` : 'Sampai di akhir jalur'}
+        </p>
+      </section>
+
+      <h3>Rute lengkap</h3>
       <ol className="streets">
+        <li className="end">Berangkat dari {ends.from}</li>
         {d.streets.map((s, i) => (
-          <li key={`${s.name}-${s.atM}`} className={i === current ? 'on' : i < current ? 'done' : ''}>
+          <li key={`${s.name}-${s.atM}`} className={i === current ? 'on' : i < current ? 'done' : undefined}>
             {s.name}
+            {places[i].length > 0 && <small>dekat {places[i].join(', ')}</small>}
           </li>
         ))}
+        <li className="end">Sampai di {ends.to}</li>
       </ol>
-      {d.pois.length > 0 && (
-        <>
-          <h3>Tempat di sepanjang jalur</h3>
-          <div className="places">
-            {d.pois.map(p => {
-              const poi = data.pois[p.poi]
-              return (
-                <span key={`${p.poi}-${p.atM}`}>
-                  {poi.name} <em>· {POI_LABEL[poi.kind]}</em>
-                </span>
-              )
-            })}
-          </div>
-        </>
-      )}
+
       <p className="note">
-        Waktu tempuh dihitung dengan kecepatan rata-rata 20 km/jam, belum termasuk macet dan ngetem. Warna garis mengikuti tag di
+        Waktu tempuh memakai kecepatan rata-rata 20 km/jam, belum termasuk macet dan ngetem. Warna garis mengikuti data
         OpenStreetMap, belum tentu sama dengan warna cat angkotnya.
       </p>
     </>

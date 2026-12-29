@@ -1,4 +1,4 @@
-import type { RouteLine } from './types'
+import type { RouteDirection, RouteLine } from './types'
 
 export interface StreetRank {
   name: string
@@ -41,4 +41,27 @@ export function matchRoute(r: RouteLine, query: string, poiNames: string[]): boo
   return r.directions.some(
     d => d.streets.some(s => s.name.toLowerCase().includes(q)) || d.pois.some(p => poiNames[p.poi]?.toLowerCase().includes(q)),
   )
+}
+
+/** Jalan terpanjang yang dilewati satu arah trayek, urut sesuai urutan dilewati. */
+export function mainStreets(d: RouteDirection, limit = 2): string[] {
+  const span = new Map<string, number>()
+  d.streets.forEach((s, i) => {
+    const end = d.streets[i + 1]?.atM ?? d.lengthM
+    span.set(s.name, (span.get(s.name) ?? 0) + (end - s.atM))
+  })
+  const top = new Set([...span].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([name]) => name))
+  return [...new Set(d.streets.map(s => s.name))].filter(n => top.has(n))
+}
+
+/** Memisah judul "A – B" menjadi titik awal dan akhir; null bila tidak ada pemisah. */
+export function endpoints(title: string): { from: string; to: string } | null {
+  const parts = title.split(' – ')
+  return parts.length >= 2 ? { from: parts[0], to: parts.slice(1).join(' – ') } : null
+}
+
+/** Titik berangkat dan tujuan dari nama arah "A → B → C"; keterangan dalam kurung diabaikan. */
+export function directionEnds(name: string): { from: string; to: string } {
+  const parts = name.replace(/\s*\([^)]*\)/g, '').split(' → ').map(s => s.trim()).filter(Boolean)
+  return { from: parts[0] ?? name, to: parts[parts.length - 1] ?? name }
 }

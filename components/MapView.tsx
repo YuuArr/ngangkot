@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ExpressionSpecification, GeoJSONSource, Map as MlMap, MapMouseEvent, Popup } from 'maplibre-gl'
 import { distanceAfter, prepare, vehiclesAt } from '@/lib/simulation'
 import { positionAt } from '@/lib/geo'
-import type { AngkotData, LonLat } from '@/lib/types'
+import { directionEnds } from '@/lib/insights'
+import type { AngkotData, LonLat, PoiKind } from '@/lib/types'
 import { luminance } from './format'
 
 /** Peta dasar vektor gratis tanpa kunci API dari OpenFreeMap. */
@@ -15,6 +16,9 @@ export const STYLE = {
 const FONT = ['Noto Sans Bold']
 const BANDUNG: [number, number, number, number] = [107.54, -6.99, 107.74, -6.84]
 const FRAME_MS = 50
+const ATTRIB_CLOSE_MS = 2500
+/** Jenis tempat yang diberi label di peta; tempat wisata kecil membuat peta terlalu ramai. */
+const MAP_POI_KINDS = new Set<PoiKind>(['stasiun', 'terminal', 'kampus', 'mal', 'pasar'])
 /** Disalin ke public/ oleh scripts/copy-maplibre-worker.mjs. */
 const WORKER_URL = '/maplibre/maplibre-gl-worker.mjs'
 
@@ -36,6 +40,12 @@ interface Props {
 }
 
 type Bounds = [number, number, number, number]
+
+/** Ruang kosong di tepi peta agar jalur tidak tertutup legenda (bawah di layar lebar, atas di ponsel). */
+function cameraPadding(el: HTMLElement) {
+  const narrow = el.clientWidth < 600
+  return narrow ? { top: 96, bottom: 24, left: 24, right: 24 } : { top: 50, bottom: 170, left: 50, right: 60 }
+}
 const boundsOf = (lines: LonLat[][]): Bounds =>
   lines.flat().reduce<Bounds>((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90])
 const isDarkScheme = () => typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -115,6 +125,14 @@ export default function MapView({ data, selected, highlight, playing, speed, res
       m.touchZoomRotate.disableRotation()
       m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
 
+      // Atribusi tetap ada di tombol (i), tapi tidak menutupi peta yang kecil di ponsel.
+      // MapLibre membuka atribusi lagi setiap kali daftar sumber berubah, jadi ditutup sesudah sumber awal termuat.
+      m.once('style.load', () => {
+        window.setTimeout(() => {
+          const button = m.getContainer().querySelector<HTMLElement>('.maplibregl-compact-show .maplibregl-ctrl-attrib-button')
+          button?.click()
+        }, ATTRIB_CLOSE_MS)
+      })
       m.on('style.load', () => {
         addLayers(m, routeFeatures, data)
         setReady(true)
@@ -166,8 +184,9 @@ export default function MapView({ data, selected, highlight, playing, speed, res
       : highlight
         ? data.routes.filter(r => highlight.includes(r.ref)).flatMap(r => r.directions.map(d => d.coords))
         : null
-    if (lines) map.fitBounds(boundsOf(lines), { padding: 50, duration: 700, maxZoom: 15 })
-    else map.fitBounds(BANDUNG, { padding: 20, duration: 700 })
+    const padding = cameraPadding(map.getContainer())
+    if (lines) map.fitBounds(boundsOf(lines), { padding, duration: 700, maxZoom: 15 })
+    else map.fitBounds(BANDUNG, { padding, duration: 700 })
   }, [ready, data, selected, highlight])
 
   // ---------- animasi ----------
@@ -268,6 +287,20 @@ function addLayers(map: MlMap, routes: GeoJSON.FeatureCollection, data: AngkotDa
     paint: { 'text-color': dark ? '#eef0f3' : '#16181c', 'text-halo-color': dark ? '#121417' : '#ffffff', 'text-halo-width': 1.6 },
   })
   map.addLayer({
+    id: 'sel-ends-label',
+    type: 'symbol',
+    source: 'sel-ends',
+    layout: { 'text-field': ['get', 'label'], 'text-font': FONT, 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-max-width': 14 },
+    paint: { 'text-color': dark ? '#eef0f3' : '#16181c', 'text-halo-color': dark ? '#121417' : '#ffffff', 'text-halo-width': 2 },
+  })
+  map.addLayer({
+    id: 'vehicle-halo',
+    type: 'circle',
+    source: 'vehicles',
+    filter: ['get', 'big'],
+    paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 12, 16, 22], 'circle-color': '#f2c230', 'circle-opacity': 0.55, 'circle-stroke-width': 2, 'circle-stroke-color': '#1b1f23' },
+  })
+  map.addLayer({
     id: 'vehicles',
     type: 'symbol',
     source: 'vehicles',
@@ -299,6 +332,7 @@ function applyState(map: MlMap, data: AngkotData, selected: Selection | null, hi
   }
   const route = data.routes.find(r => r.ref === selected.ref)!
   const d = route.directions[selected.dir]
+  const ends = directionEnds(d.name)
   const props = {
     colour: route.colour,
     case: luminance(route.colour) < 0.12 && dark ? '#e6e9ee' : '#16181c',
@@ -315,12 +349,20 @@ function applyState(map: MlMap, data: AngkotData, selected: Selection | null, hi
   )
   set(
     'sel-ends',
-    featureCollection([d.coords[0], d.coords[d.coords.length - 1]].map(c => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } }))),
+    featureCollection(
+      [
+        { coord: d.coords[0], label: `Berangkat: ${ends.from}` },
+        { coord: d.coords[d.coords.length - 1], label: `Tujuan: ${ends.to}` },
+      ].map(e => ({ type: 'Feature', properties: { label: e.label }, geometry: { type: 'Point', coordinates: e.coord } })),
+    ),
   )
   set(
     'sel-pois',
     featureCollection(
-      d.pois.map(p => ({ type: 'Feature', properties: { name: data.pois[p.poi].name }, geometry: { type: 'Point', coordinates: data.pois[p.poi].coord } })),
+      d.pois
+        .map(p => data.pois[p.poi])
+        .filter(poi => MAP_POI_KINDS.has(poi.kind) || /^alun/i.test(poi.name))
+        .map(poi => ({ type: 'Feature', properties: { name: poi.name }, geometry: { type: 'Point', coordinates: poi.coord } })),
     ),
   )
 }

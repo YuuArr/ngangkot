@@ -2,6 +2,10 @@ import { useMemo } from 'react'
 import { matchRoute } from '@/lib/insights'
 import type { AngkotData } from '@/lib/types'
 import RouteRow from './RouteRow'
+import Welcome from './Welcome'
+
+/** Tempat yang dikenal banyak orang, untuk contoh pencarian cepat. */
+const SUGGESTIONS = ['ITB', 'Dago', 'Stasiun Hall', 'Alun-Alun', 'Paris Van Java', 'Ciroyom', 'Leuwipanjang', 'Gedebage']
 
 interface Props {
   data: AngkotData
@@ -13,18 +17,33 @@ interface Props {
 export default function RouteList({ data, query, onQuery, onSelect }: Props) {
   const poiNames = useMemo(() => data.pois.map(p => p.name), [data])
   const list = data.routes.filter(r => matchRoute(r, query, poiNames))
+  const q = query.trim()
   return (
     <>
-      <input
-        className="search"
-        type="search"
-        placeholder="Cari nomor, jalan, atau tempat (mis. Dago, ITB)"
-        aria-label="Cari trayek"
-        value={query}
-        onChange={e => onQuery(e.target.value)}
-      />
-      {list.length ? list.map(r => <RouteRow key={r.ref} route={r} onSelect={onSelect} />) : <p className="note">Tidak ada trayek yang cocok.</p>}
-      <p className="note">Klik trayek di daftar atau garisnya di peta. Geser peta untuk berpindah, gulir atau cubit untuk memperbesar.</p>
+      <Welcome routes={data.routes.length} />
+      <label className="search">
+        <span className="sr-only">Cari trayek</span>
+        <input type="search" placeholder="Cari tempat atau jalan, mis. ITB" value={query} onChange={e => onQuery(e.target.value)} />
+      </label>
+      <div className="suggest" role="group" aria-label="Contoh tempat">
+        {SUGGESTIONS.map(s => (
+          <button key={s} aria-pressed={q.toLowerCase() === s.toLowerCase()} onClick={() => onQuery(q.toLowerCase() === s.toLowerCase() ? '' : s)}>
+            {s}
+          </button>
+        ))}
+      </div>
+      <p className="count" aria-live="polite">
+        {q ? `${list.length} trayek lewat "${q}"` : `${list.length} trayek, urut nomor`}
+      </p>
+      {list.length ? (
+        list.map(r => <RouteRow key={r.ref} route={r} onSelect={onSelect} />)
+      ) : (
+        <div className="empty">
+          <p>Belum ada trayek yang lewat &ldquo;{q}&rdquo;.</p>
+          <p>Coba nama jalan (Cihampelas), kawasan (Antapani) atau tempat terkenal (Gedung Sate).</p>
+          <button onClick={() => onQuery('')}>Tampilkan semua trayek</button>
+        </div>
+      )}
     </>
   )
 }
