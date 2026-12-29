@@ -5,6 +5,8 @@ import type { ExpressionSpecification, GeoJSONSource, Map as MlMap, MapMouseEven
 import { distanceAfter, prepare, vehiclesAt } from '@/lib/simulation'
 import { positionAt } from '@/lib/geo'
 import { directionEnds } from '@/lib/insights'
+import type { Place } from '@/lib/geocode'
+import type { Trip } from '@/lib/planner'
 import type { AngkotData, LonLat, PoiKind } from '@/lib/types'
 import { luminance } from './format'
 
@@ -27,10 +29,18 @@ export interface Selection {
   dir: number
 }
 
+/** Perjalanan yang sedang ditampilkan di tab Cari rute. */
+export interface PlanView {
+  from: Place | null
+  to: Place | null
+  trip: Trip | null
+}
+
 interface Props {
   data: AngkotData
   selected: Selection | null
   highlight: string[] | null
+  plan: PlanView | null
   playing: boolean
   /** Kelipatan waktu simulasi terhadap waktu nyata. */
   speed: number
@@ -69,14 +79,14 @@ function angkotImage(colour: string, dark: boolean): ImageData {
   return g.getImageData(0, 0, w, h)
 }
 
-export default function MapView({ data, selected, highlight, playing, speed, restartKey, onPick, onProgress }: Props) {
+export default function MapView({ data, selected, highlight, plan, playing, speed, restartKey, onPick, onProgress }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MlMap | null>(null)
   const [ready, setReady] = useState(false)
   const prepared = useMemo(() => prepare(data.routes), [data])
-  const live = useRef({ selected, highlight, playing, speed, onProgress, onPick })
+  const live = useRef({ selected, highlight, plan, playing, speed, onProgress, onPick })
   useEffect(() => {
-    live.current = { selected, highlight, playing, speed, onProgress, onPick }
+    live.current = { selected, highlight, plan, playing, speed, onProgress, onPick }
   })
   const sim = useRef(0)
 
@@ -137,6 +147,7 @@ export default function MapView({ data, selected, highlight, playing, speed, res
         addLayers(m, routeFeatures, data)
         setReady(true)
         applyState(m, data, live.current.selected, live.current.highlight)
+        applyPlan(m, live.current.plan)
       })
       m.on('click', (e: MapMouseEvent) => {
         const hit = pickAt(m, e)
@@ -169,7 +180,8 @@ export default function MapView({ data, selected, highlight, playing, speed, res
     const map = mapRef.current
     if (!map?.getSource('routes')) return
     applyState(map, data, selected, highlight)
-  }, [ready, data, prepared, selected, highlight])
+    applyPlan(map, plan)
+  }, [ready, data, prepared, selected, highlight, plan])
 
   useEffect(() => {
     sim.current = 0
@@ -179,7 +191,10 @@ export default function MapView({ data, selected, highlight, playing, speed, res
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    const lines = selected
+    const planLines = plan && planCoords(plan)
+    const lines = planLines?.length
+      ? planLines
+      : selected
       ? data.routes.find(r => r.ref === selected.ref)!.directions.map(d => d.coords)
       : highlight
         ? data.routes.filter(r => highlight.includes(r.ref)).flatMap(r => r.directions.map(d => d.coords))
@@ -187,7 +202,7 @@ export default function MapView({ data, selected, highlight, playing, speed, res
     const padding = cameraPadding(map.getContainer())
     if (lines) map.fitBounds(boundsOf(lines), { padding, duration: 700, maxZoom: 15 })
     else map.fitBounds(BANDUNG, { padding, duration: 700 })
-  }, [ready, data, selected, highlight])
+  }, [ready, data, selected, highlight, plan])
 
   // ---------- animasi ----------
   useEffect(() => {
@@ -257,7 +272,7 @@ function addLayers(map: MlMap, routes: GeoJSON.FeatureCollection, data: AngkotDa
   const dark = isDarkScheme()
   const empty = featureCollection([])
   map.addSource('routes', { type: 'geojson', data: routes })
-  for (const id of ['sel', 'sel-other', 'sel-ends', 'sel-pois', 'vehicles']) map.addSource(id, { type: 'geojson', data: empty })
+  for (const id of ['sel', 'sel-other', 'sel-ends', 'sel-pois', 'plan-walk', 'plan-ride', 'plan-pts', 'vehicles']) map.addSource(id, { type: 'geojson', data: empty })
 
   for (const r of data.routes) {
     const name = `angkot-${r.ref}`
@@ -290,6 +305,27 @@ function addLayers(map: MlMap, routes: GeoJSON.FeatureCollection, data: AngkotDa
     id: 'sel-ends-label',
     type: 'symbol',
     source: 'sel-ends',
+    layout: { 'text-field': ['get', 'label'], 'text-font': FONT, 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-max-width': 14 },
+    paint: { 'text-color': dark ? '#eef0f3' : '#16181c', 'text-halo-color': dark ? '#121417' : '#ffffff', 'text-halo-width': 2 },
+  })
+  map.addLayer({ id: 'plan-walk', type: 'line', source: 'plan-walk', layout: { 'line-cap': 'round' }, paint: { 'line-color': dark ? '#eef0f3' : '#16181c', 'line-width': width(2.6), 'line-dasharray': [0.2, 2] } })
+  map.addLayer({ id: 'plan-ride-case', type: 'line', source: 'plan-ride', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'case'], 'line-width': width(8) } })
+  map.addLayer({ id: 'plan-ride', type: 'line', source: 'plan-ride', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'colour'], 'line-width': width(5.4) } })
+  map.addLayer({
+    id: 'plan-pts',
+    type: 'circle',
+    source: 'plan-pts',
+    paint: {
+      'circle-radius': ['case', ['get', 'end'], 8, 6],
+      'circle-color': ['case', ['get', 'end'], '#f2c230', dark ? '#eef0f3' : '#ffffff'],
+      'circle-stroke-width': 3,
+      'circle-stroke-color': '#16181c',
+    },
+  })
+  map.addLayer({
+    id: 'plan-pts-label',
+    type: 'symbol',
+    source: 'plan-pts',
     layout: { 'text-field': ['get', 'label'], 'text-font': FONT, 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-max-width': 14 },
     paint: { 'text-color': dark ? '#eef0f3' : '#16181c', 'text-halo-color': dark ? '#121417' : '#ffffff', 'text-halo-width': 2 },
   })
@@ -365,4 +401,41 @@ function applyState(map: MlMap, data: AngkotData, selected: Selection | null, hi
         .map(poi => ({ type: 'Feature', properties: { name: poi.name }, geometry: { type: 'Point', coordinates: poi.coord } })),
     ),
   )
+}
+
+function planCoords(plan: PlanView): LonLat[][] {
+  const legs = plan.trip?.legs.map(l => (l.kind === 'ride' ? l.coords : [l.from, l.to])) ?? []
+  const ends = [plan.from, plan.to].filter((p): p is Place => p !== null).map(p => [p.coord])
+  return [...legs, ...ends]
+}
+
+/** Menggambar perjalanan pilihan: garis jalan kaki putus-putus, potongan trayek yang dinaiki, dan titik naik-turun. */
+function applyPlan(map: MlMap, plan: PlanView | null) {
+  const dark = isDarkScheme()
+  const set = (id: string, fc: GeoJSON.FeatureCollection) => (map.getSource(id) as GeoJSONSource | undefined)?.setData(fc)
+  const line = (coords: LonLat[], props: Record<string, unknown> = {}): GeoJSON.Feature => ({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: coords } })
+  const point = (coord: LonLat, label: string, end: boolean): GeoJSON.Feature => ({ type: 'Feature', properties: { label, end }, geometry: { type: 'Point', coordinates: coord } })
+  const legs = plan?.trip?.legs ?? []
+  set('plan-walk', featureCollection(legs.flatMap(l => (l.kind === 'walk' ? [line([l.from, l.to])] : []))))
+  set(
+    'plan-ride',
+    featureCollection(
+      legs.flatMap(l =>
+        l.kind === 'ride' ? [line(l.coords, { colour: l.route.colour, case: luminance(l.route.colour) < 0.12 && dark ? '#e6e9ee' : '#16181c' })] : [],
+      ),
+    ),
+  )
+  const rides = legs.filter(l => l.kind === 'ride')
+  const pts: GeoJSON.Feature[] = []
+  rides.forEach((r, i) => {
+    pts.push(point(r.coords[0], i === 0 ? `Naik ${r.route.ref}` : `Pindah ke ${r.route.ref}`, false))
+    if (i === rides.length - 1) pts.push(point(r.coords[r.coords.length - 1], `Turun dari ${r.route.ref}`, false))
+  })
+  if (plan?.from) pts.push(point(plan.from.coord, plan.from.name, true))
+  if (plan?.to) pts.push(point(plan.to.coord, plan.to.name, true))
+  set('plan-pts', featureCollection(pts))
+  if (plan) {
+    map.setPaintProperty('routes-line', 'line-opacity', 0.12)
+    map.setPaintProperty('routes-case', 'line-opacity', 0.06)
+  }
 }

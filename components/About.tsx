@@ -28,6 +28,14 @@ export default function About({ data }: { data: AngkotData }) {
           <b>Menambah konteks.</b> Setiap jalur diberi daftar jalan yang dilewati dan tempat penting di dekatnya.
         </li>
         <li>
+          <b>Membandingkan.</b> Daftar jalan setiap trayek dicocokkan dengan sumber lain, dan nama yang dipakai di lapangan diambil dari
+          peta angkot Dishub Kota Bandung bersama Transport for Bandung.
+        </li>
+        <li>
+          <b>Mencari rute.</b> Jalur dipecah menjadi titik naik-turun tiap 100 m. Algoritma Dijkstra mencari kombinasi angkot tercepat,
+          paling banyak dua kali pindah.
+        </li>
+        <li>
           <b>Simulasi di browser.</b> Posisi setiap angkot dihitung dari waktu, panjang jalur dan jarak antarangkot. Tidak ada
           server: semuanya berjalan di perangkat Anda.
         </li>
@@ -39,6 +47,7 @@ export default function About({ data }: { data: AngkotData }) {
         <li>TypeScript</li>
         <li>MapLibre GL</li>
         <li>OpenStreetMap</li>
+        <li>Photon</li>
         <li>Vitest</li>
         <li>Vercel</li>
       </ul>
