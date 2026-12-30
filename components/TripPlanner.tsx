@@ -2,8 +2,9 @@
 
 import { useEffect, useState, type CSSProperties } from 'react'
 import { insideBbox, type Place } from '@/lib/geocode'
+import { landmarkAt, type Landmark } from '@/lib/nearby'
 import type { Leg, Trip } from '@/lib/planner'
-import type { AngkotData, RouteLine } from '@/lib/types'
+import type { AngkotData, Poi, RouteLine } from '@/lib/types'
 import { km, luminance } from './format'
 import PlaceField from './PlaceField'
 import RouteChip from './RouteChip'
@@ -18,6 +19,8 @@ interface Props {
   onTo: (p: Place | null) => void
   onChoose: (i: number) => void
   onRoute: (ref: string, dir: number) => void
+  /** Link ke perjalanan ini, atau null bila titik awal atau tujuan belum dipilih. */
+  shareUrl: string | null
 }
 
 const GPS_TIMEOUT_MS = 15_000
@@ -29,6 +32,20 @@ const clock = (ms: number) => new Date(ms).toLocaleTimeString('id-ID', { hour: '
 /** Warna trayek yang sangat gelap diganti abu terang di mode gelap supaya garisnya tetap terlihat. */
 const lineColour = (r: RouteLine) => (luminance(r.colour) < 0.08 ? 'light-dark(#23272a, #d5dbd8)' : r.colour)
 const withColour = (c: string) => ({ ['--c' as string]: c }) as CSSProperties
+
+const SHARE_FEEDBACK_MS = 2500
+
+/** "dekat Pasar Kosambi" untuk titik naik. */
+const nearText = (l: Landmark | null) => (l ? `, dekat ${l.name}` : '')
+/** Kalimat kapan bilang "kiri" untuk titik turun. */
+function alightText(l: Landmark | null, street: string | null): string {
+  const place = street ?? 'titik yang ditandai di peta'
+  if (!l) return `Turun di ${place}.`
+  if (l.distM < 80) return `Bilang "kiri" di depan ${l.name}, ${place}.`
+  return l.relation === 'passed'
+    ? `Bilang "kiri" sekitar ${Math.round(l.distM / 50) * 50} m setelah lewat ${l.name}, di ${place}.`
+    : `Bilang "kiri" sekitar ${Math.round(l.distM / 50) * 50} m sebelum ${l.name}, di ${place}.`
+}
 
 const GPS_ERRORS: Record<number, string> = {
   1: 'Izin lokasi ditolak. Izinkan lokasi di pengaturan peramban, atau ketik titik awal.',
@@ -69,6 +86,7 @@ function Strip({ trip }: { trip: Trip }) {
 }
 
 interface StepProps {
+  pois: Poi[]
   leg: Leg
   next: Leg | undefined
   to: Place
@@ -77,9 +95,10 @@ interface StepProps {
   onRoute: Props['onRoute']
 }
 
-function LegStep({ leg, next, to, at, first, onRoute }: StepProps) {
+function LegStep({ pois, leg, next, to, at, first, onRoute }: StepProps) {
   if (leg.kind === 'walk') {
-    const target = next?.kind === 'ride' ? (next.boardStreet ?? 'jalur angkot') : to.name
+    const board = next?.kind === 'ride' ? landmarkAt(next.direction, pois, next.fromM) : null
+    const target = next?.kind === 'ride' ? `${next.boardStreet ?? 'jalur angkot'}${nearText(board)}` : to.name
     return (
       <li className={first ? 'walk start' : 'walk'}>
         <span className="at">{clock(at)}</span>
@@ -105,9 +124,9 @@ function LegStep({ leg, next, to, at, first, onRoute }: StepProps) {
         <b>
           Naik {leg.route.ref} arah {leg.direction.name}
         </b>
+        <span className="alight">{alightText(landmarkAt(leg.direction, pois, leg.toM), leg.alightStreet)}</span>
         <small>
-          Turun di {leg.alightStreet ?? 'titik yang ditandai di peta'}. {km(leg.meters)} km, sekitar {minutes(leg.seconds)} menit termasuk
-          menunggu.
+          {km(leg.meters)} km, sekitar {minutes(leg.seconds)} menit termasuk menunggu.
         </small>
         <button className="ride-link" onClick={() => onRoute(leg.route.ref, leg.dir)}>
           Lihat jalur {leg.route.ref}
@@ -117,10 +136,34 @@ function LegStep({ leg, next, to, at, first, onRoute }: StepProps) {
   )
 }
 
-export default function TripPlanner({ data, from, to, trips, chosen, onFrom, onTo, onChoose, onRoute }: Props) {
+export default function TripPlanner({ data, from, to, trips, chosen, onFrom, onTo, onChoose, onRoute, shareUrl }: Props) {
   const [locating, setLocating] = useState(false)
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
+  const [shared, setShared] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!shared) return
+    const id = window.setTimeout(() => setShared(null), SHARE_FEEDBACK_MS)
+    return () => window.clearTimeout(id)
+  }, [shared])
+
+  const share = async () => {
+    if (!shareUrl || !from || !to) return
+    const title = `Naik angkot dari ${from.name} ke ${to.name}`
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, text: `${title}, lihat rutenya di Ngangkot:`, url: shareUrl })
+        return
+      }
+      await navigator.clipboard.writeText(shareUrl)
+      setShared('Link disalin. Tempel di WhatsApp atau pesan lain.')
+    } catch (e: unknown) {
+      // Menutup lembar bagikan bukan kesalahan.
+      if (e instanceof DOMException && e.name === 'AbortError') return
+      setShared('Link tidak bisa disalin otomatis. Salin dari bilah alamat peramban.')
+    }
+  }
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), CLOCK_TICK_MS)
@@ -214,6 +257,17 @@ export default function TripPlanner({ data, from, to, trips, chosen, onFrom, onT
 
           {trip && (
             <section aria-label="Langkah perjalanan">
+              <div className="share">
+                <button className="share-btn" onClick={share}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+                  </svg>
+                  Bagikan rute ini
+                </button>
+                <span role="status" className="hint">
+                  {shared}
+                </span>
+              </div>
               <div className="leg-head">
                 <h3>Kalau berangkat sekarang</h3>
                 <span className="time">
@@ -223,7 +277,7 @@ export default function TripPlanner({ data, from, to, trips, chosen, onFrom, onT
               </div>
               <ol className="legs">
                 {trip.legs.map((leg, i) => (
-                  <LegStep key={i} leg={leg} next={trip.legs[i + 1]} to={to} at={starts[i]} first={i === 0} onRoute={onRoute} />
+                  <LegStep key={i} pois={data.pois} leg={leg} next={trip.legs[i + 1]} to={to} at={starts[i]} first={i === 0} onRoute={onRoute} />
                 ))}
                 <li className="arrive">
                   <span className="at">{clock(arrival)}</span>

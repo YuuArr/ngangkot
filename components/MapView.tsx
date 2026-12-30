@@ -5,6 +5,7 @@ import type { ExpressionSpecification, GeoJSONSource, Map as MlMap, MapMouseEven
 import { PLAYBACK_S, playbackDistance, prepare } from '@/lib/simulation'
 import { positionAt } from '@/lib/geo'
 import { directionEnds } from '@/lib/insights'
+import { NEARBY_M } from '@/lib/nearby'
 import type { Place } from '@/lib/geocode'
 import type { Trip } from '@/lib/planner'
 import type { AngkotData, LonLat, PoiKind } from '@/lib/types'
@@ -18,6 +19,8 @@ export const STYLE = {
 const FONT = ['Noto Sans Bold']
 const BANDUNG: [number, number, number, number] = [107.54, -6.99, 107.74, -6.84]
 const FRAME_MS = 50
+/** Cukup dekat untuk melihat lingkaran 200 m dan nama jalannya. */
+const HERE_ZOOM = 15
 const ATTRIB_CLOSE_MS = 2500
 /** Jenis tempat yang diberi label di peta; tempat wisata kecil membuat peta terlalu ramai. */
 const MAP_POI_KINDS = new Set<PoiKind>(['stasiun', 'terminal', 'kampus', 'mal', 'pasar'])
@@ -45,6 +48,10 @@ interface Props {
   playing: boolean
   restartKey: number
   onPick: (sel: Selection) => void
+  /** Klik di tempat yang tidak dilewati garis trayek. */
+  onPoint: (coord: LonLat) => void
+  /** Titik "angkot apa yang lewat sini?", digambar dengan lingkaran jangkauannya. */
+  here: LonLat | null
   onProgress: (meters: number) => void
   /** Dipanggil sekali saat angkot sampai di ujung jalur. */
   onEnd: () => void
@@ -83,14 +90,14 @@ function angkotImage(colour: string, dark: boolean): ImageData {
   return g.getImageData(0, 0, w, h)
 }
 
-export default function MapView({ data, selected, highlight, plan, playing, restartKey, onPick, onProgress, onEnd }: Props) {
+export default function MapView({ data, selected, highlight, plan, here, playing, restartKey, onPick, onPoint, onProgress, onEnd }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MlMap | null>(null)
   const [ready, setReady] = useState(false)
   const prepared = useMemo(() => prepare(data.routes), [data])
-  const live = useRef({ selected, highlight, plan, playing, onProgress, onPick, onEnd })
+  const live = useRef({ selected, highlight, plan, here, playing, onProgress, onPick, onPoint, onEnd })
   useEffect(() => {
-    live.current = { selected, highlight, plan, playing, onProgress, onPick, onEnd }
+    live.current = { selected, highlight, plan, here, playing, onProgress, onPick, onPoint, onEnd }
   })
   const sim = useRef(0)
 
@@ -152,10 +159,12 @@ export default function MapView({ data, selected, highlight, plan, playing, rest
         setReady(true)
         applyState(m, data, live.current.selected, live.current.highlight)
         applyPlan(m, live.current.plan)
+        applyHere(m, live.current.here)
       })
       m.on('click', (e: MapMouseEvent) => {
         const hit = pickAt(m, e)
         if (hit) live.current.onPick(hit)
+        else live.current.onPoint([e.lngLat.lng, e.lngLat.lat])
       })
       m.on('mousemove', 'routes-hit', e => {
         m.getCanvas().style.cursor = 'pointer'
@@ -185,7 +194,8 @@ export default function MapView({ data, selected, highlight, plan, playing, rest
     if (!map?.getSource('routes')) return
     applyState(map, data, selected, highlight)
     applyPlan(map, plan)
-  }, [ready, data, prepared, selected, highlight, plan])
+    applyHere(map, here)
+  }, [ready, data, prepared, selected, highlight, plan, here])
 
   useEffect(() => {
     sim.current = 0
@@ -204,9 +214,14 @@ export default function MapView({ data, selected, highlight, plan, playing, rest
         ? data.routes.filter(r => highlight.includes(r.ref)).flatMap(r => r.directions.map(d => d.coords))
         : null
     const padding = cameraPadding(map.getContainer())
+    if (here && !selected && !planLines?.length) {
+      // Tetap di titik yang diklik; trayek yang lewat bisa membentang ke seluruh kota.
+      map.easeTo({ center: here, zoom: Math.max(map.getZoom(), HERE_ZOOM), padding, duration: 700 })
+      return
+    }
     if (lines) map.fitBounds(boundsOf(lines), { padding, duration: 700, maxZoom: 15 })
     else map.fitBounds(BANDUNG, { padding, duration: 700 })
-  }, [ready, data, selected, highlight, plan])
+  }, [ready, data, selected, highlight, plan, here])
 
   // ---------- satu angkot di detail trayek ----------
   // Peta umum sengaja tanpa angkot bergerak: ratusan titik yang dipercepat lebih mengganggu daripada membantu.
@@ -282,7 +297,7 @@ function addLayers(map: MlMap, routes: GeoJSON.FeatureCollection, data: AngkotDa
   const dark = isDarkScheme()
   const empty = featureCollection([])
   map.addSource('routes', { type: 'geojson', data: routes })
-  for (const id of ['sel', 'sel-other', 'sel-ends', 'sel-pois', 'plan-walk', 'plan-ride', 'plan-pts', 'vehicles']) map.addSource(id, { type: 'geojson', data: empty })
+  for (const id of ['sel', 'sel-other', 'sel-ends', 'sel-pois', 'plan-walk', 'plan-ride', 'plan-pts', 'here', 'vehicles']) map.addSource(id, { type: 'geojson', data: empty })
 
   for (const r of data.routes) {
     const name = `angkot-${r.ref}`
@@ -338,6 +353,15 @@ function addLayers(map: MlMap, routes: GeoJSON.FeatureCollection, data: AngkotDa
     source: 'plan-pts',
     layout: { 'text-field': ['get', 'label'], 'text-font': FONT, 'text-size': 13, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-max-width': 14 },
     paint: { 'text-color': dark ? '#eef0f3' : '#16181c', 'text-halo-color': dark ? '#121417' : '#ffffff', 'text-halo-width': 2 },
+  })
+  map.addLayer({ id: 'here-area', type: 'fill', source: 'here', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': dark ? '#7fd3b4' : '#0f3d33', 'fill-opacity': 0.12 } })
+  map.addLayer({ id: 'here-edge', type: 'line', source: 'here', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'line-color': dark ? '#7fd3b4' : '#0f3d33', 'line-width': 1.5, 'line-dasharray': [2, 2] } })
+  map.addLayer({
+    id: 'here-pt',
+    type: 'circle',
+    source: 'here',
+    filter: ['==', ['geometry-type'], 'Point'],
+    paint: { 'circle-radius': 7, 'circle-color': dark ? '#7fd3b4' : '#0f3d33', 'circle-stroke-width': 3, 'circle-stroke-color': dark ? '#121417' : '#ffffff' },
   })
   map.addLayer({
     id: 'vehicle-halo',
@@ -420,6 +444,34 @@ function planCoords(plan: PlanView): LonLat[][] {
 }
 
 /** Menggambar perjalanan pilihan: garis jalan kaki putus-putus, potongan trayek yang dinaiki, dan titik naik-turun. */
+const CIRCLE_STEPS = 48
+const M_PER_DEG_LAT = 111_320
+
+/** Lingkaran berjari-jari `radiusM` di sekitar titik, cukup akurat untuk ratusan meter. */
+function circle([lon, lat]: LonLat, radiusM: number): LonLat[] {
+  const dLat = radiusM / M_PER_DEG_LAT
+  const dLon = dLat / Math.cos((lat * Math.PI) / 180)
+  return Array.from({ length: CIRCLE_STEPS + 1 }, (_, i) => {
+    const a = (i / CIRCLE_STEPS) * 2 * Math.PI
+    return [lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)] as LonLat
+  })
+}
+
+function applyHere(map: MlMap, here: LonLat | null) {
+  const src = map.getSource('here') as GeoJSONSource | undefined
+  if (!src) return
+  src.setData(
+    featureCollection(
+      here
+        ? [
+            { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [circle(here, NEARBY_M)] } },
+            { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: here } },
+          ]
+        : [],
+    ),
+  )
+}
+
 function applyPlan(map: MlMap, plan: PlanView | null) {
   const dark = isDarkScheme()
   const set = (id: string, fc: GeoJSON.FeatureCollection) => (map.getSource(id) as GeoJSONSource | undefined)?.setData(fc)

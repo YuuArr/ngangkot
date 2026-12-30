@@ -280,3 +280,17 @@ ol.legs li.ride .chip { width: 22px; height: 22px; font-size: 9.5px; }
 .player-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .player .play { flex: none; min-height: 40px; border: 0; border-radius: 10px; padding: 0 14px; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 13.5px; cursor: pointer; }
 .player .play:hover { filter: brightness(1.12); }
+
+/* ---------- angkot lewat sini, petunjuk turun, bagikan ---------- */
+.nearby-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.nearby h2 { font-size: 24px; line-height: 1.15; margin: 2px 0 6px; font-weight: 600; letter-spacing: -0.03em; }
+.nearby .hint { margin-bottom: 12px; }
+.nearby-list { list-style: none; padding: 0; margin: 0 -10px; }
+ol.legs .alight { display: block; margin-top: 3px; font-size: 14px; }
+.share { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.share-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--tint); color: var(--accent); font-weight: 600; font-size: 13.5px; cursor: pointer; }
+.share-btn:hover { background: var(--tint-on); }
+.nearme { margin-bottom: 14px; }
+.nearme .gps { background: var(--tint); border-radius: var(--r-m); padding: 0 14px; }
+.nearme .gps:hover { background: var(--tint-on); }
+.nearme .hint, .nearme .warn { margin: 6px 2px 0; font-size: 12.5px; }

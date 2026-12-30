@@ -4,10 +4,13 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'rea
 import dynamic from 'next/dynamic'
 import type { Place } from '@/lib/geocode'
 import { matchRoute } from '@/lib/insights'
+import { routesNear } from '@/lib/nearby'
 import { buildNetwork, pickTrips, planTrips, walkingTrip } from '@/lib/planner'
-import type { AngkotData } from '@/lib/types'
+import { parseTripQuery, tripQuery } from '@/lib/share'
+import type { AngkotData, LonLat } from '@/lib/types'
 import About from './About'
 import Insights from './Insights'
+import Nearby from './Nearby'
 import RouteDetail from './RouteDetail'
 import RouteList from './RouteList'
 import TripPlanner from './TripPlanner'
@@ -45,6 +48,7 @@ export default function AngkotApp() {
   const [playing, setPlaying] = useState(false)
   const [restartKey, setRestartKey] = useState(0)
   const [progressM, setProgressM] = useState(0)
+  const [here, setHere] = useState<LonLat | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -58,6 +62,11 @@ export default function AngkotApp() {
         const sel = parseHash(window.location.hash, d)
         setSelected(sel)
         if (sel) setTab('list')
+        const shared = sel ? null : parseTripQuery(window.location.search)
+        if (shared) {
+          setFrom(shared.from)
+          setTo(shared.to)
+        }
       })
       .catch((e: unknown) => {
         if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Gagal memuat data')
@@ -81,7 +90,7 @@ export default function AngkotApp() {
       setStreet(null)
     }
     const hash = sel ? `#${sel.ref}${sel.dir ? `/${sel.dir}` : ''}` : ''
-    window.history.replaceState(null, '', hash || window.location.pathname)
+    window.history.replaceState(null, '', `${window.location.pathname}${hash}`)
   }, [])
 
   useEffect(() => {
@@ -89,6 +98,15 @@ export default function AngkotApp() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [select])
+
+  // Link di bilah alamat selalu sama dengan perjalanan yang tampil, supaya bisa langsung disalin.
+  useEffect(() => {
+    if (!data || tab !== 'plan') return
+    const query = from && to ? tripQuery(from, to) : ''
+    window.history.replaceState(null, '', `${window.location.pathname}${query}`)
+  }, [data, tab, from, to])
+
+  const nearby = useMemo(() => (data && here ? routesNear(data.routes, here) : null), [data, here])
 
   const network = useMemo(() => (data ? buildNetwork(data.routes) : null), [data])
   const trips = useMemo(() => {
@@ -103,12 +121,13 @@ export default function AngkotApp() {
   const highlight = useMemo(() => {
     if (!data) return null
     if (trip) return trip.refs.length ? trip.refs : null
+    if (nearby && tab === 'list' && !selected) return nearby.length ? nearby.map(n => n.route.ref) : []
     if (street) return data.routes.filter(r => r.directions.some(d => d.streets.some(s => s.name === street))).map(r => r.ref)
     if (tab !== 'list' || !searchTerm) return null
     const poiNames = data.pois.map(p => p.name)
     const refs = data.routes.filter(r => matchRoute(r, searchTerm, poiNames)).map(r => r.ref)
     return refs.length ? refs : null
-  }, [data, street, tab, searchTerm, trip])
+  }, [data, street, tab, searchTerm, trip, nearby, selected])
 
   if (error) return <p className="loading">Data trayek gagal dimuat ({error}). Coba muat ulang halaman.</p>
   if (!data) return <p className="loading">Memuat data trayek…</p>
@@ -122,18 +141,23 @@ export default function AngkotApp() {
           ? `Naik trayek ${trip.refs.join(', lalu ')}`
           : 'Cukup jalan kaki'
         : 'Pilih titik awal dan tujuan'
+      : nearby && tab === 'list'
+      ? `${nearby.length} trayek lewat dekat titik ini`
       : highlight
       ? `${highlight.length} trayek lewat ${street ?? `"${searchTerm}"`}`
       : `${data.routes.length} trayek angkot Kota Bandung`
   const hint = route
     ? 'Titik bulat besar menandai awal dan akhir jalur. Putar perjalanan dari panel untuk melihat angkotnya melaju.'
-    : trip
+    : nearby && tab === 'list'
+      ? 'Lingkaran menandai jarak 200 m dari titik yang diklik. Klik tempat lain untuk mencoba titik lain.'
+      : trip
       ? 'Garis titik-titik adalah jalan kaki, bulatan hijau adalah awal dan tujuan.'
-      : 'Klik garis untuk melihat trayeknya.'
+      : 'Klik garis untuk melihat trayeknya, atau klik tempat lain untuk melihat angkot yang lewat di sana.'
 
   const openTab = (id: Tab) => {
     if (id !== 'list') select(null)
     if (id !== 'facts') setStreet(null)
+    setHere(null)
     setTab(id)
   }
 
@@ -175,6 +199,7 @@ export default function AngkotApp() {
               }}
               onChoose={setChosen}
               onRoute={(ref, dir) => select({ ref, dir })}
+              shareUrl={from && to ? `${window.location.origin}${window.location.pathname}${tripQuery(from, to)}` : null}
             />
           ) : tab === 'about' ? (
             <About data={data} />
@@ -198,8 +223,10 @@ export default function AngkotApp() {
               onDir={dir => select({ ref: route.ref, dir })}
               onBack={() => select(null)}
             />
+          ) : nearby ? (
+            <Nearby routes={nearby} onSelect={(ref, dir) => select({ ref, dir })} onClose={() => setHere(null)} />
           ) : (
-            <RouteList data={data} query={query} onQuery={setQuery} onSelect={ref => select({ ref, dir: 0 })} />
+            <RouteList data={data} query={query} onQuery={setQuery} onSelect={ref => select({ ref, dir: 0 })} onPoint={setHere} />
           )}
         </div>
       </aside>
@@ -212,6 +239,15 @@ export default function AngkotApp() {
           playing={playing}
           restartKey={restartKey}
           onPick={select}
+          here={tab === 'list' && !selected ? here : null}
+          onPoint={coord => {
+            // Saat perjalanan sedang ditampilkan, klik di peta tidak boleh membuang hasil pencarian.
+            if (tab === 'plan' && trip) return
+            select(null)
+            setStreet(null)
+            setTab('list')
+            setHere(coord)
+          }}
           onProgress={setProgressM}
           onEnd={() => setPlaying(false)}
         />
