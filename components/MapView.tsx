@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ExpressionSpecification, GeoJSONSource, Map as MlMap, MapMouseEvent, Popup } from 'maplibre-gl'
-import { distanceAfter, prepare, vehiclesAt } from '@/lib/simulation'
+import { PLAYBACK_S, playbackDistance, prepare } from '@/lib/simulation'
 import { positionAt } from '@/lib/geo'
 import { directionEnds } from '@/lib/insights'
 import type { Place } from '@/lib/geocode'
@@ -41,12 +41,13 @@ interface Props {
   selected: Selection | null
   highlight: string[] | null
   plan: PlanView | null
+  /** Hanya berlaku saat satu trayek dipilih: satu angkot diputar dari awal sampai ujung jalur. */
   playing: boolean
-  /** Kelipatan waktu simulasi terhadap waktu nyata. */
-  speed: number
   restartKey: number
   onPick: (sel: Selection) => void
   onProgress: (meters: number) => void
+  /** Dipanggil sekali saat angkot sampai di ujung jalur. */
+  onEnd: () => void
 }
 
 type Bounds = [number, number, number, number]
@@ -82,14 +83,14 @@ function angkotImage(colour: string, dark: boolean): ImageData {
   return g.getImageData(0, 0, w, h)
 }
 
-export default function MapView({ data, selected, highlight, plan, playing, speed, restartKey, onPick, onProgress }: Props) {
+export default function MapView({ data, selected, highlight, plan, playing, restartKey, onPick, onProgress, onEnd }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MlMap | null>(null)
   const [ready, setReady] = useState(false)
   const prepared = useMemo(() => prepare(data.routes), [data])
-  const live = useRef({ selected, highlight, plan, playing, speed, onProgress, onPick })
+  const live = useRef({ selected, highlight, plan, playing, onProgress, onPick, onEnd })
   useEffect(() => {
-    live.current = { selected, highlight, plan, playing, speed, onProgress, onPick }
+    live.current = { selected, highlight, plan, playing, onProgress, onPick, onEnd }
   })
   const sim = useRef(0)
 
@@ -207,31 +208,37 @@ export default function MapView({ data, selected, highlight, plan, playing, spee
     else map.fitBounds(BANDUNG, { padding, duration: 700 })
   }, [ready, data, selected, highlight, plan])
 
-  // ---------- animasi ----------
+  // ---------- satu angkot di detail trayek ----------
+  // Peta umum sengaja tanpa angkot bergerak: ratusan titik yang dipercepat lebih mengganggu daripada membantu.
   useEffect(() => {
     let raf = 0
     let last = performance.now()
-    let lastDraw = 0
+    let lastDraw = -Infinity
     let lastReport = 0
+    let drawnEmpty = false
     const tick = (now: number) => {
-      const { playing, speed, selected, highlight, onProgress } = live.current
-      if (playing) sim.current += (Math.min(100, now - last) / 1000) * speed
+      const { playing, selected, onProgress, onEnd } = live.current
+      const dt = Math.min(250, now - last) / 1000
       last = now
-      const map = mapRef.current
-      const src = map?.getSource('vehicles') as GeoJSONSource | undefined
-      if (src && now - lastDraw > FRAME_MS) {
-        lastDraw = now
-        if (selected) {
-          const p = prepared.find(x => x.route.ref === selected.ref && x.index === selected.dir)!
-          const d = distanceAfter(sim.current, p.length)
+      const src = mapRef.current?.getSource('vehicles') as GeoJSONSource | undefined
+      if (src && !selected) {
+        if (!drawnEmpty) src.setData(featureCollection([]))
+        drawnEmpty = true
+      } else if (src && selected) {
+        drawnEmpty = false
+        const p = prepared.find(x => x.route.ref === selected.ref && x.index === selected.dir)!
+        const wasRunning = sim.current < PLAYBACK_S
+        if (playing && wasRunning) sim.current = Math.min(PLAYBACK_S, sim.current + dt)
+        const d = playbackDistance(sim.current, p.length)
+        if (now - lastDraw > FRAME_MS) {
+          lastDraw = now
           src.setData(vehicleCollection([{ ...positionAt(p.direction.coords, p.cum, d), ref: p.route.ref }], true))
-          if (now - lastReport > 250) {
-            lastReport = now
-            onProgress(d)
-          }
-        } else {
-          src.setData(vehicleCollection(vehiclesAt(prepared, sim.current, highlight ? new Set(highlight) : undefined), false))
         }
+        if (now - lastReport > 250 || (wasRunning && sim.current >= PLAYBACK_S)) {
+          lastReport = now
+          onProgress(d)
+        }
+        if (playing && wasRunning && sim.current >= PLAYBACK_S) onEnd()
       }
       raf = requestAnimationFrame(tick)
     }

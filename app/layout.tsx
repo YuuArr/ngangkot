@@ -3,11 +3,11 @@ import '@fontsource-variable/geist'
 import './globals.css'
 
 const DESCRIPTION =
-  'Peta interaktif 38 trayek angkot Kota Bandung dari data OpenStreetMap. Lihat jalur, jalan dan tempat yang dilewati, dan tonton simulasi angkot bergerak.'
+  'Peta interaktif 38 trayek angkot Kota Bandung dari data OpenStreetMap. Cari angkot dari satu tempat ke tempat lain, lihat jalur, jalan dan tempat yang dilewati.'
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://ngangkot.vercel.app'),
-  title: 'Ngangkot: peta dan simulasi trayek angkot Bandung',
+  title: 'Ngangkot: peta trayek dan pencari rute angkot Bandung',
   description: DESCRIPTION,
   openGraph: { title: 'Ngangkot', description: DESCRIPTION, url: '/', siteName: 'Ngangkot', locale: 'id_ID', type: 'website' },
   twitter: { card: 'summary_large_image' },

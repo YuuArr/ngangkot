@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { busiestStreets, byLength, matchRoute, totals } from '../lib/insights'
-import { AVG_SPEED_MS, distanceAfter, HEADWAY_M, prepare, travelMinutes, vehiclesAt } from '../lib/simulation'
+import { PLAYBACK_S, playbackDistance, prepare, travelMinutes } from '../lib/simulation'
 import type { RouteLine } from '../lib/types'
 
 const line = (ref: string, streets: string[], coords: [number, number][], poi?: number): RouteLine => ({
@@ -48,24 +48,23 @@ describe('wawasan', () => {
   })
 })
 
-describe('simulasi', () => {
-  test('jarak tempuh berulang dari awal setelah sampai ujung', () => {
-    expect(distanceAfter(10, 1000)).toBeCloseTo(10 * AVG_SPEED_MS)
-    expect(distanceAfter(1000 / AVG_SPEED_MS + 1, 1000)).toBeCloseTo(AVG_SPEED_MS)
-    expect(distanceAfter(5, 0)).toBe(0)
+describe('pemutaran perjalanan', () => {
+  test('angkot maju sebanding waktu dan selesai dalam PLAYBACK_S detik', () => {
+    expect(playbackDistance(0, 6000)).toBe(0)
+    expect(playbackDistance(PLAYBACK_S / 2, 6000)).toBeCloseTo(3000)
+    expect(playbackDistance(PLAYBACK_S, 6000)).toBe(6000)
+  })
+  test('berhenti di ujung jalur, tidak berulang dari awal', () => {
+    expect(playbackDistance(PLAYBACK_S * 3, 6000)).toBe(6000)
+  })
+  test('jalur kosong atau waktu negatif memberi nol', () => {
+    expect(playbackDistance(5, 0)).toBe(0)
+    expect(playbackDistance(-1, 6000)).toBe(0)
   })
   test('waktu tempuh 10 km pada 20 km/jam adalah 30 menit', () => {
     expect(travelMinutes(10_000)).toBe(30)
   })
-  test('banyak angkot sebanding panjang jalur, minimal satu', () => {
-    const prepared = prepare(routes)
-    const v = vehiclesAt(prepared, 0)
-    const long = prepared.find(p => p.route.ref === '03')!
-    expect(v.filter(x => x.ref === '02')).toHaveLength(1)
-    expect(v.filter(x => x.ref === '03')).toHaveLength(Math.floor(long.length / HEADWAY_M))
-  })
-  test('filter trayek hanya menampilkan angkot yang dipilih', () => {
-    const v = vehiclesAt(prepare(routes), 30, new Set(['01']))
-    expect(new Set(v.map(x => x.ref))).toEqual(new Set(['01']))
+  test('setiap arah trayek disiapkan dengan panjangnya', () => {
+    expect(prepare(routes).every(p => p.length > 0)).toBe(true)
   })
 })

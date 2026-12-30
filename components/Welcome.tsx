@@ -29,13 +29,12 @@ export default function Welcome({ routes }: Props) {
     <section className="welcome" aria-labelledby="welcome-title">
       <h2 id="welcome-title">Lihat ke mana saja angkot Bandung pergi</h2>
       <p>
-        Setiap garis berwarna di peta adalah satu dari {routes} trayek angkot kota. Kotak kecil yang bergerak di atasnya adalah
-        angkotnya.
+        Setiap garis berwarna di peta adalah satu dari {routes} trayek angkot kota.
       </p>
       <ol>
         <li>Pilih trayek di daftar, atau klik garisnya di peta.</li>
         <li>Lihat jalan dan tempat yang dilewati, dari awal sampai akhir.</li>
-        <li>Ikuti satu angkot berjalan dan lihat jalan yang sedang dilewatinya.</li>
+        <li>Putar perjalanannya untuk melihat angkot melaju dari ujung ke ujung.</li>
       </ol>
       <button className="primary" onClick={close}>
         Mengerti

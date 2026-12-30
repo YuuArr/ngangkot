@@ -171,14 +171,6 @@ ol.streets li.end::before { left: 1px; top: 5px; width: 20px; height: 20px; back
 .status { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
 .key { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 18%, transparent); flex: none; }
 .legend .hint { font-size: 12.5px; margin-top: 2px; }
-.ctrls { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
-.ctrls button { min-height: 36px; border: 0; background: var(--tint); border-radius: 10px; padding: 0 12px; cursor: pointer; font-weight: 500; font-size: 13px; }
-.ctrls button:hover { background: var(--tint-on); }
-.ctrls .play { background: var(--accent); color: var(--accent-ink); min-width: 88px; font-weight: 600; }
-.ctrls .play:hover { background: var(--accent); filter: brightness(1.12); }
-.speed { display: inline-flex; background: var(--tint); border-radius: 10px; padding: 3px; gap: 2px; }
-.speed button { min-height: 30px; min-width: 42px; padding: 0 8px; border-radius: 8px; color: var(--soft); }
-.speed button[aria-pressed='true'] { background: var(--paper); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgb(15 61 51 / 0.16); }
 .maplibregl-popup-content { font: 500 13px var(--font); padding: 6px 10px; background: var(--paper); color: var(--ink); border-radius: var(--r-s); box-shadow: var(--shadow-s); }
 .maplibregl-popup-tip { display: none; }
 .maplibregl-ctrl-group { border-radius: var(--r-m) !important; box-shadow: var(--shadow-s) !important; overflow: hidden; }
@@ -281,6 +273,10 @@ ol.legs li.ride .chip { width: 22px; height: 22px; font-size: 9.5px; }
   .scroll { padding: 16px 18px 28px; }
   .legend { left: 8px; right: 56px; top: 8px; bottom: auto; padding: 8px 10px; max-width: none; }
   .legend .hint { display: none; }
-  .ctrls { margin-top: 6px; }
   .planner h2 { font-size: 26px; }
 }
+
+/* ---------- putar perjalanan di detail trayek ---------- */
+.player-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.player .play { flex: none; min-height: 40px; border: 0; border-radius: 10px; padding: 0 14px; background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: 13.5px; cursor: pointer; }
+.player .play:hover { filter: brightness(1.12); }

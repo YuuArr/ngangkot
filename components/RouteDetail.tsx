@@ -1,6 +1,6 @@
 import { indexAt } from '@/lib/geo'
 import { directionEnds } from '@/lib/insights'
-import { travelMinutes } from '@/lib/simulation'
+import { PLAYBACK_S, travelMinutes } from '@/lib/simulation'
 import type { AngkotData, RouteDirection, RouteLine } from '@/lib/types'
 import { km, luminance, POI_LABEL } from './format'
 import RouteChip from './RouteChip'
@@ -11,6 +11,8 @@ interface Props {
   dir: number
   /** Jarak angkot simulasi dari awal jalur, dalam meter. */
   progressM: number
+  playing: boolean
+  onPlay: () => void
   onDir: (i: number) => void
   onBack: () => void
 }
@@ -32,11 +34,12 @@ function placesByStreet(data: AngkotData, d: RouteDirection): string[][] {
 /** Trayek sangat gelap memakai abu terang di mode gelap supaya diagram jalurnya terlihat. */
 const lineColour = (hex: string) => (luminance(hex) < 0.08 ? 'light-dark(#23272a, #d5dbd8)' : hex)
 
-export default function RouteDetail({ data, route, dir, progressM, onDir, onBack }: Props) {
+export default function RouteDetail({ data, route, dir, progressM, playing, onPlay, onDir, onBack }: Props) {
   const d = route.directions[dir]
   const ends = directionEnds(d.name)
   const current = indexAt(d.streets, progressM)
   const left = Math.max(0, d.lengthM - progressM)
+  const ended = left < 1
   const places = placesByStreet(data, d)
   return (
     <div className="detail" style={{ ['--route' as string]: lineColour(route.colour) }}>
@@ -90,15 +93,23 @@ export default function RouteDetail({ data, route, dir, progressM, onDir, onBack
         </div>
       </dl>
 
-      <section className="player" aria-live="polite" aria-label="Posisi angkot simulasi">
-        <p className="now">
-          Angkot sedang di <b>{d.streets[current]?.name ?? 'awal jalur'}</b>
-        </p>
+      <section className="player" aria-label="Putar perjalanan angkot">
+        <div className="player-head">
+          <p className="now" aria-live="polite">
+            {progressM <= 0 ? 'Angkot siap di' : ended ? 'Angkot sampai di' : 'Angkot sedang di'}{' '}
+            <b>{progressM <= 0 ? ends.from : ended ? ends.to : (d.streets[current]?.name ?? 'awal jalur')}</b>
+          </p>
+          <button className="play" onClick={onPlay} aria-pressed={playing}>
+            {playing ? 'Jeda' : ended ? 'Putar lagi' : progressM > 0 ? 'Lanjutkan' : 'Putar perjalanan'}
+          </button>
+        </div>
         <div className="bar" aria-hidden="true">
           <i style={{ width: `${Math.min(100, (progressM / d.lengthM) * 100)}%` }} />
         </div>
         <p className="now">
-          {left > 50 ? `${km(left)} km lagi ke ${ends.to}, sekitar ${travelMinutes(left)} menit` : 'Sampai di akhir jalur'}
+          {ended
+            ? `Perjalanan asli sekitar ${travelMinutes(d.lengthM)} menit, diputar dalam ${PLAYBACK_S} detik.`
+            : `${km(left)} km lagi ke ${ends.to}, sekitar ${travelMinutes(left)} menit di jalan sebenarnya`}
         </p>
       </section>
 

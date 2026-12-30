@@ -22,7 +22,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'facts', label: 'Fakta' },
   { id: 'about', label: 'Tentang' },
 ]
-const SPEEDS = [30, 60, 120] as const
 const MAX_TRIPS = 5
 
 /** Membaca "#02" atau "#22/3" dari alamat halaman. */
@@ -43,8 +42,7 @@ export default function AngkotApp() {
   const [chosen, setChosen] = useState(0)
   const [street, setStreet] = useState<string | null>(null)
   const [query, setQuery] = useState('')
-  const [playing, setPlaying] = useState(true)
-  const [speed, setSpeed] = useState<number>(60)
+  const [playing, setPlaying] = useState(false)
   const [restartKey, setRestartKey] = useState(0)
   const [progressM, setProgressM] = useState(0)
 
@@ -77,6 +75,7 @@ export default function AngkotApp() {
   const select = useCallback((sel: Selection | null) => {
     setSelected(sel)
     setProgressM(0)
+    setPlaying(false)
     if (sel) {
       setTab('list')
       setStreet(null)
@@ -116,7 +115,7 @@ export default function AngkotApp() {
 
   const route = selected && data.routes.find(r => r.ref === selected.ref)
   const status = route
-    ? `Mengikuti satu angkot trayek ${route.ref}`
+    ? `Trayek ${route.ref}`
     : tab === 'plan'
       ? trip
         ? trip.refs.length
@@ -125,9 +124,9 @@ export default function AngkotApp() {
         : 'Pilih titik awal dan tujuan'
       : highlight
       ? `${highlight.length} trayek lewat ${street ?? `"${searchTerm}"`}`
-      : `Semua ${data.routes.length} trayek berjalan`
+      : `${data.routes.length} trayek angkot Kota Bandung`
   const hint = route
-    ? 'Titik bulat besar menandai awal dan akhir jalur.'
+    ? 'Titik bulat besar menandai awal dan akhir jalur. Putar perjalanan dari panel untuk melihat angkotnya melaju.'
     : trip
       ? 'Garis titik-titik adalah jalan kaki, bulatan hijau adalah awal dan tujuan.'
       : 'Klik garis untuk melihat trayeknya.'
@@ -149,7 +148,7 @@ export default function AngkotApp() {
             </svg>
             <h1>Ngangkot</h1>
           </div>
-          <p className="sub">Peta trayek angkot Kota Bandung, lengkap dengan angkot yang bergerak.</p>
+          <p className="sub">Peta trayek angkot Kota Bandung dan pencari rute.</p>
           <div className="tabs" role="tablist" aria-label="Bagian">
             {TABS.map(t => (
               <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => openTab(t.id)}>
@@ -188,6 +187,14 @@ export default function AngkotApp() {
               route={route}
               dir={selected.dir}
               progressM={progressM}
+              playing={playing}
+              onPlay={() => {
+                if (progressM >= route.directions[selected.dir].lengthM - 1) {
+                  setRestartKey(k => k + 1)
+                  setProgressM(0)
+                }
+                setPlaying(p => !p)
+              }}
               onDir={dir => select({ ref: route.ref, dir })}
               onBack={() => select(null)}
             />
@@ -203,10 +210,10 @@ export default function AngkotApp() {
           highlight={highlight}
           plan={plan}
           playing={playing}
-          speed={speed}
           restartKey={restartKey}
           onPick={select}
           onProgress={setProgressM}
+          onEnd={() => setPlaying(false)}
         />
         <div className="legend">
           <p className="status">
@@ -214,23 +221,6 @@ export default function AngkotApp() {
             {status}
           </p>
           <p className="hint">{hint}</p>
-          <div className="ctrls">
-            <button className="play" aria-pressed={!playing} onClick={() => setPlaying(p => !p)}>
-              {playing ? 'Jeda' : 'Jalankan'}
-            </button>
-            {route && (
-              <button onClick={() => { setRestartKey(k => k + 1); setProgressM(0) }}>
-                Ulang dari awal
-              </button>
-            )}
-            <span className="speed" role="group" aria-label="Kecepatan simulasi">
-              {SPEEDS.map(sp => (
-                <button key={sp} aria-pressed={speed === sp} onClick={() => setSpeed(sp)} title={`${sp} kali lebih cepat dari aslinya`}>
-                  {sp}×
-                </button>
-              ))}
-            </span>
-          </div>
         </div>
       </main>
     </div>

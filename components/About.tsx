@@ -12,7 +12,7 @@ export default function About({ data }: { data: AngkotData }) {
       <h2>Tentang Ngangkot</h2>
       <p>
         Angkot adalah cara keliling Bandung yang murah, tapi rutenya jarang tertulis di satu tempat. Ngangkot mengumpulkan{' '}
-        {t.routes} trayek angkot kota ke satu peta, lalu menghidupkannya dengan simulasi angkot yang bergerak.
+        {t.routes} trayek angkot kota ke satu peta, lalu memakainya untuk mencari rute dari satu tempat ke tempat lain.
       </p>
 
       <h3>Cara kerjanya</h3>
