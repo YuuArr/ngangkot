@@ -27,7 +27,7 @@ Ngangkot adalah peta interaktif dan pencari rute untuk 38 trayek angkot Kota Ban
 - **Fakta.** Jalan yang paling banyak dilewati angkot (Jl. HOS. Cokroaminoto, 16 trayek), trayek terpanjang dan terpendek. Klik nama jalan untuk menyorot semua trayek yang lewat di sana.
 - **Pencarian.** Cari dengan nomor trayek, nama jalan atau tempat (misalnya "Dago" atau "ITB").
 - **Tautan langsung.** `/#02` membuka trayek 02 dan `/#22/1` membuka arah kedua trayek 22.
-- **Mode terang dan gelap** mengikuti pengaturan perangkat, dan tampilan ponsel.
+- **Mode terang dan gelap** lewat tombol di peta. Bawaannya terang, dan pilihan disimpan di perangkat. Ada juga tampilan ponsel.
 
 | Trayek 02 Abdul Muis – Dago | Ponsel, mode gelap |
 | --- | --- |

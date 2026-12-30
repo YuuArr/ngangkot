@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from 'next'
 import '@fontsource-variable/geist'
 import './globals.css'
 
+/** Tema tersimpan dipasang sebelum halaman digambar, supaya tidak berkedip terang lalu gelap. Bawaannya terang. */
+const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("ngangkot-theme");if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`
+
 const DESCRIPTION =
   'Peta interaktif 38 trayek angkot Kota Bandung dari data OpenStreetMap. Cari angkot dari satu tempat ke tempat lain, lihat jalur, jalan dan tempat yang dilewati.'
 
@@ -16,15 +19,15 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#121417' },
-  ],
+  themeColor: '#ffffff',
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="id">
+    <html lang="id" data-theme="light" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>{children}</body>
     </html>
   )

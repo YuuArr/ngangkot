@@ -50,6 +50,8 @@ interface Props {
   onPick: (sel: Selection) => void
   /** Klik di tempat yang tidak dilewati garis trayek. */
   onPoint: (coord: LonLat) => void
+  /** Ganti gaya peta saat pengguna menekan tombol terang/gelap. */
+  theme: 'light' | 'dark'
   /** Titik "angkot apa yang lewat sini?", digambar dengan lingkaran jangkauannya. */
   here: LonLat | null
   onProgress: (meters: number) => void
@@ -69,7 +71,8 @@ function cameraPadding(el: HTMLElement) {
 }
 const boundsOf = (lines: LonLat[][]): Bounds =>
   lines.flat().reduce<Bounds>((b, [x, y]) => [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)], [180, 90, -180, -90])
-const isDarkScheme = () => typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+/** Tema dipasang di <html data-theme> oleh skrip di layout dan tombol terang/gelap. */
+const isDarkScheme = () => typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark'
 const featureCollection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features })
 
 /** Gambar angkot kecil (tampak atas, menghadap ke kanan) untuk satu warna. */
@@ -90,7 +93,7 @@ function angkotImage(colour: string, dark: boolean): ImageData {
   return g.getImageData(0, 0, w, h)
 }
 
-export default function MapView({ data, selected, highlight, plan, here, playing, restartKey, onPick, onPoint, onProgress, onEnd }: Props) {
+export default function MapView({ theme, data, selected, highlight, plan, here, playing, restartKey, onPick, onPoint, onProgress, onEnd }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MlMap | null>(null)
   const [ready, setReady] = useState(false)
@@ -125,7 +128,6 @@ export default function MapView({ data, selected, highlight, plan, here, playing
     let cancelled = false
     let map: MlMap | null = null
     let popup: Popup | null = null
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
 
     import('maplibre-gl').then(maplibregl => {
       if (cancelled || !box.current) return
@@ -177,16 +179,21 @@ export default function MapView({ data, selected, highlight, plan, here, playing
       })
     })
 
-    const onScheme = () => mapRef.current?.setStyle(media.matches ? STYLE.dark : STYLE.light)
-    media.addEventListener('change', onScheme)
     return () => {
       cancelled = true
-      media.removeEventListener('change', onScheme)
       popup?.remove()
       map?.remove()
       mapRef.current = null
     }
   }, [data, prepared, routeFeatures])
+
+  // Gaya peta baru memicu 'style.load', yang memasang ulang semua lapisan dengan warna tema itu.
+  const shownTheme = useRef(theme)
+  useEffect(() => {
+    if (shownTheme.current === theme) return
+    shownTheme.current = theme
+    mapRef.current?.setStyle(STYLE[theme])
+  }, [theme])
 
   // ---------- perubahan pilihan ----------
   useEffect(() => {

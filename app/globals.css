@@ -6,7 +6,7 @@
  * (lingkaran nomor dan garis jalur); aksi memakai hijau tua. Angka besar bergaris tipis.
  */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --paper: light-dark(#ffffff, #161a18);
   --glass: light-dark(rgb(255 255 255 / 0.9), rgb(22 26 24 / 0.88));
   --glass-edge: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.08));
@@ -28,6 +28,8 @@
   --r-m: 12px;
   --r-l: 22px;
 }
+/* Tema dipilih pengguna lewat tombol di peta, bukan otomatis dari pengaturan perangkat. */
+:root[data-theme='dark'] { color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; height: 100%; }
 body { background: var(--ground); color: var(--ink); font: 400 15px/1.5 var(--font); font-feature-settings: 'tnum' 1; overflow: hidden; -webkit-font-smoothing: antialiased; }
@@ -294,3 +296,10 @@ ol.legs .alight { display: block; margin-top: 3px; font-size: 14px; }
 .nearme .gps { background: var(--tint); border-radius: var(--r-m); padding: 0 14px; }
 .nearme .gps:hover { background: var(--tint-on); }
 .nearme .hint, .nearme .warn { margin: 6px 2px 0; font-size: 12.5px; }
+
+/* ---------- tombol terang/gelap ---------- */
+.theme-toggle { position: absolute; z-index: 2; top: 92px; right: 10px; width: 29px; height: 29px; display: grid; place-items: center; border: 0; border-radius: 8px; background: var(--paper); color: var(--ink); box-shadow: var(--shadow-s); cursor: pointer; }
+.theme-toggle:hover { background: var(--tint); }
+:root[data-theme='dark'] .maplibregl-ctrl-group { background: var(--paper); }
+:root[data-theme='dark'] .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
+:root[data-theme='dark'] .maplibregl-ctrl-icon { filter: invert(1); }
