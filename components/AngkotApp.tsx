@@ -6,6 +6,7 @@ import type { Place } from '@/lib/geocode'
 import { matchRoute } from '@/lib/insights'
 import { routesNear } from '@/lib/nearby'
 import { buildNetwork, pickTrips, planTrips, walkingTrip } from '@/lib/planner'
+import { addRecent, parseRecent, RECENT_KEY } from '@/lib/recent'
 import { parseTripQuery, tripQuery } from '@/lib/share'
 import type { AngkotData, LonLat } from '@/lib/types'
 import About from './About'
@@ -55,6 +56,20 @@ export default function AngkotApp() {
   const [progressM, setProgressM] = useState(0)
   const [here, setHere] = useState<LonLat | null>(null)
   const [theme, setTheme] = useState<Theme>(currentTheme)
+  const [recent, setRecent] = useState<Place[]>([])
+
+  const remember = (p: Place | null) => {
+    if (!p) return
+    setRecent(list => {
+      const next = addRecent(list, p)
+      try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(next))
+      } catch {
+        // Penyimpanan diblokir: riwayat hanya berlaku sampai halaman ditutup.
+      }
+      return next
+    })
+  }
 
   const toggleTheme = () => {
     const next: Theme = theme === 'dark' ? 'light' : 'dark'
@@ -76,6 +91,11 @@ export default function AngkotApp() {
       })
       .then(d => {
         setData(d)
+        try {
+          setRecent(parseRecent(localStorage.getItem(RECENT_KEY)))
+        } catch {
+          // Penyimpanan diblokir: mulai tanpa riwayat.
+        }
         const sel = parseHash(window.location.hash, d)
         setSelected(sel)
         if (sel) setTab('list')
@@ -91,9 +111,32 @@ export default function AngkotApp() {
     return () => controller.abort()
   }, [])
 
+  // Aplikasi bisa dipasang di ponsel dan tetap terbuka saat sinyal lemah. Hanya di versi produksi,
+  // supaya salinan lama tidak mengganggu saat pengembangan.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+      .then(() => navigator.serviceWorker.ready)
+      .then(reg => {
+        const urls = performance
+          .getEntriesByType('resource')
+          .map(e => e.name)
+          .filter(u => u.startsWith(`${window.location.origin}/_next/static/`))
+        reg.active?.postMessage({ type: 'cache-urls', urls })
+      })
+      .catch(() => {
+        // Gagal mendaftar hanya berarti tidak bisa dibuka offline; situs tetap berjalan.
+      })
+  }, [])
+
   useEffect(() => {
     if (!data) return
-    const onHash = () => setSelected(parseHash(window.location.hash, data))
+    const onHash = () => {
+      const sel = parseHash(window.location.hash, data)
+      setSelected(sel)
+      if (sel) setTab('list')
+    }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [data])
@@ -209,9 +252,17 @@ export default function AngkotApp() {
               onFrom={p => {
                 setFrom(p)
                 setChosen(0)
+                remember(p)
               }}
               onTo={p => {
                 setTo(p)
+                setChosen(0)
+                remember(p)
+              }}
+              recent={recent}
+              onSwap={() => {
+                setFrom(to)
+                setTo(from)
                 setChosen(0)
               }}
               onChoose={setChosen}

@@ -12,6 +12,8 @@ interface Props {
   placeholder: string
   value: Place | null
   pois: Poi[]
+  /** Tempat yang terakhir dipilih, ditawarkan saat kolom masih kosong. */
+  recent: Place[]
   onChange: (place: Place | null) => void
 }
 
@@ -19,7 +21,7 @@ const DEBOUNCE_MS = 350
 const MIN_QUERY = 3
 
 /** Kolom pencarian tempat: hasil dari data Ngangkot muncul langsung, hasil Photon menyusul. */
-export default function PlaceField({ kind, label, placeholder, value, pois, onChange }: Props) {
+export default function PlaceField({ kind, label, placeholder, value, pois, recent, onChange }: Props) {
   const id = useId()
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
@@ -75,7 +77,7 @@ export default function PlaceField({ kind, label, placeholder, value, pois, onCh
         id={id}
         type="search"
         role="combobox"
-        aria-expanded={open && results.length > 0}
+        aria-expanded={open && (results.length > 0 || (query.length === 0 && recent.length > 0))}
         aria-controls={`${id}-list`}
         autoComplete="off"
         placeholder={placeholder}
@@ -84,11 +86,29 @@ export default function PlaceField({ kind, label, placeholder, value, pois, onCh
           setText(e.target.value)
           setOpen(true)
         }}
+        onFocus={() => setOpen(true)}
+        onBlur={e => {
+          // Tetap terbuka bila fokus pindah ke salah satu pilihan di daftar.
+          if (!e.currentTarget.parentElement?.contains(e.relatedTarget)) setOpen(false)
+        }}
         onKeyDown={e => {
           if (e.key === 'Enter' && results[0]) pick(results[0])
           if (e.key === 'Escape') setOpen(false)
         }}
       />
+      {open && query.length === 0 && recent.length > 0 && (
+        <ul className="results" id={`${id}-list`} role="listbox" aria-label="Tempat terakhir dicari">
+          <li className="empty">Terakhir dicari</li>
+          {recent.map(p => (
+            <li key={`${p.name}-${p.coord.join()}`} role="option" aria-selected={false}>
+              <button onClick={() => pick(p)}>
+                <b>{p.name}</b>
+                {p.detail && <small>{p.detail}</small>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {open && query.length >= 2 && (
         <ul className="results" id={`${id}-list`} role="listbox" aria-label={`Pilihan ${label.toLowerCase()}`}>
           {results.map(p => (

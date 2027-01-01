@@ -2,7 +2,9 @@
 
 import { useEffect, useState, type CSSProperties } from 'react'
 import { insideBbox, type Place } from '@/lib/geocode'
+import { rideFare, rupiah, tripFare } from '@/lib/fare'
 import { landmarkAt, type Landmark } from '@/lib/nearby'
+import { reportUrl } from '@/lib/report'
 import type { Leg, Trip } from '@/lib/planner'
 import type { AngkotData, Poi, RouteLine } from '@/lib/types'
 import { km, luminance } from './format'
@@ -21,6 +23,8 @@ interface Props {
   onRoute: (ref: string, dir: number) => void
   /** Link ke perjalanan ini, atau null bila titik awal atau tujuan belum dipilih. */
   shareUrl: string | null
+  recent: Place[]
+  onSwap: () => void
 }
 
 const GPS_TIMEOUT_MS = 15_000
@@ -60,8 +64,9 @@ function tripLabel(t: Trip): string {
 
 function tripMeta(t: Trip): string {
   const walk = `Jalan kaki ${meters(t.walkM)}`
-  if (!t.refs.length) return walk
-  return t.transfers > 0 ? `${walk}, ${t.transfers} kali pindah angkot` : `${walk}, tanpa pindah angkot`
+  if (!t.refs.length) return `${walk}, gratis`
+  const transfers = t.transfers > 0 ? `${t.transfers} kali pindah angkot` : 'tanpa pindah angkot'
+  return `${walk}, ${transfers}, ±${rupiah(tripFare(t))}`
 }
 
 /** Perjalanan digambar sebagai diagram jalur: garis tebal naik angkot, titik-titik jalan kaki. */
@@ -126,7 +131,7 @@ function LegStep({ pois, leg, next, to, at, first, onRoute }: StepProps) {
         </b>
         <span className="alight">{alightText(landmarkAt(leg.direction, pois, leg.toM), leg.alightStreet)}</span>
         <small>
-          {km(leg.meters)} km, sekitar {minutes(leg.seconds)} menit termasuk menunggu.
+          {km(leg.meters)} km, sekitar {minutes(leg.seconds)} menit termasuk menunggu, ongkos ±{rupiah(rideFare(leg.meters))}.
         </small>
         <button className="ride-link" onClick={() => onRoute(leg.route.ref, leg.dir)}>
           Lihat jalur {leg.route.ref}
@@ -136,7 +141,7 @@ function LegStep({ pois, leg, next, to, at, first, onRoute }: StepProps) {
   )
 }
 
-export default function TripPlanner({ data, from, to, trips, chosen, onFrom, onTo, onChoose, onRoute, shareUrl }: Props) {
+export default function TripPlanner({ data, from, to, trips, chosen, onFrom, onTo, onChoose, onRoute, shareUrl, recent, onSwap }: Props) {
   const [locating, setLocating] = useState(false)
   const [gpsError, setGpsError] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -205,7 +210,14 @@ export default function TripPlanner({ data, from, to, trips, chosen, onFrom, onT
       <h2>Mau ke mana?</h2>
 
       <div className="od">
-        <PlaceField kind="from" label="Dari" placeholder="Ketik tempat, mis. Stasiun Bandung" value={from} pois={data.pois} onChange={onFrom} />
+        {(from || to) && (
+          <button className="swap" onClick={onSwap} aria-label="Tukar titik awal dan tujuan" title="Tukar Dari dan Ke">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M7 4v16M3 8l4-4 4 4M17 20V4M21 16l-4 4-4-4" />
+            </svg>
+          </button>
+        )}
+        <PlaceField kind="from" label="Dari" placeholder="Ketik tempat, mis. Stasiun Bandung" value={from} pois={data.pois} recent={recent} onChange={onFrom} />
         {!from && (
           <button className="gps" onClick={locate} disabled={locating}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
@@ -217,7 +229,7 @@ export default function TripPlanner({ data, from, to, trips, chosen, onFrom, onT
           </button>
         )}
         {gpsError && !from && <p className="warn">{gpsError}</p>}
-        <PlaceField kind="to" label="Ke" placeholder="Ketik tujuan, mis. Gedung Sate" value={to} pois={data.pois} onChange={onTo} />
+        <PlaceField kind="to" label="Ke" placeholder="Ketik tujuan, mis. Gedung Sate" value={to} pois={data.pois} recent={recent} onChange={onTo} />
       </div>
 
       {from && to && trips && trips.length === 0 && (
@@ -300,8 +312,21 @@ export default function TripPlanner({ data, from, to, trips, chosen, onFrom, onT
 
           <p className="note">
             Waktu adalah perkiraan: angkot 20 km/jam, menunggu 5 menit setiap naik, dan jarak jalan kaki dari garis lurus ditambah 30%. Jalur
-            angkot mengikuti data OpenStreetMap.
+            angkot mengikuti data OpenStreetMap. Ongkos juga perkiraan, dari{' '}
+            <a href="https://transportforbandung.org/peta/angkot" target="_blank" rel="noopener noreferrer">
+              gambaran tarif Transport for Bandung
+            </a>
+            ; angkot belum memakai tarif resmi, jadi siapkan uang pas.
           </p>
+          {from && shareUrl && (
+            <p className="note">
+              Rutenya tidak sesuai kenyataan?{' '}
+              <a href={reportUrl({ from: from.name, to: to.name, url: shareUrl })} target="_blank" rel="noopener noreferrer">
+                Laporkan di GitHub
+              </a>
+              .
+            </p>
+          )}
         </>
       )}
 

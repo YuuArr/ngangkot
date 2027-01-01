@@ -1,5 +1,6 @@
 import { indexAt } from '@/lib/geo'
 import { directionEnds } from '@/lib/insights'
+import { reportUrl } from '@/lib/report'
 import { PLAYBACK_S, travelMinutes } from '@/lib/simulation'
 import type { AngkotData, RouteDirection, RouteLine } from '@/lib/types'
 import { km, luminance, POI_LABEL } from './format'
@@ -154,6 +155,17 @@ export default function RouteDetail({ data, route, dir, progressM, playing, onPl
       <p className="note">
         Waktu tempuh memakai kecepatan rata-rata 20 km/jam, belum termasuk macet dan ngetem. Warna garis mengikuti data
         OpenStreetMap, belum tentu sama dengan warna cat angkotnya.
+      </p>
+      <p className="note">
+        Jalurnya tidak sesuai kenyataan?{' '}
+        <a
+          href={reportUrl({ ref: route.ref, direction: d.name, url: `${window.location.origin}/#${route.ref}${dir ? `/${dir}` : ''}` })}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Laporkan di GitHub
+        </a>{' '}
+        (perlu akun GitHub gratis).
       </p>
     </div>
   )

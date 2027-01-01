@@ -20,6 +20,9 @@ Ngangkot adalah peta interaktif dan pencari rute untuk 38 trayek angkot Kota Ban
 - **Cari rute.** Pakai lokasi GPS atau ketik titik awal, lalu ketik tujuan. Ngangkot mencarikan angkot yang lewat, paling banyak dua kali pindah angkot, lengkap dengan jalan kaki ke tempat naik, tempat turun dan jam perkiraan. Karena angkot tidak punya halte, setiap langkah menyebut patokan terdekat, misalnya "Bilang 'kiri' di depan MBA ITB, Jalan Tamansari". Lokasi hanya dipakai di perangkat; teks pencarian dikirim ke [Photon](https://photon.komoot.io).
 - **Dibandingkan dengan sumber lain.** Setiap trayek dicocokkan dengan daftar jalan [infobdg](https://www.infobdg.com/v2/info-kota/transportasi/trayek-angkot-bandung/) dan nama lapangan dari [peta angkot Transport for Bandung bersama Dishub Kota Bandung (2023)](https://transportforbandung.org/assets/peta/Peta_Angkot_Bandung.pdf). Secara keseluruhan 80% jalan yang disebut infobdg juga dilewati jalur OSM; perbedaannya ditampilkan di detail trayek.
 - **Angkot apa yang lewat sini?** Klik tempat mana saja di peta, atau pakai lokasi GPS, untuk melihat trayek yang jalurnya kurang dari 200 m dari titik itu, terdekat di atas.
+- **Ongkos dan riwayat.** Setiap pilihan perjalanan menampilkan perkiraan ongkos per angkot dan totalnya, dari [gambaran tarif Transport for Bandung](https://transportforbandung.org/peta/angkot) (bukan tarif resmi). Tombol tukar membalik Dari dan Ke, dan lima tempat terakhir ditawarkan lagi saat kolom masih kosong. Riwayat hanya disimpan di perangkat.
+- **Laporkan rute salah.** Detail trayek dan hasil cari rute punya tautan ke isu GitHub berisi templat, supaya koreksi dari warga tercatat terbuka.
+- **Bisa dipasang di ponsel.** Ngangkot punya manifest dan service worker. Setelah sekali dibuka, daftar trayek dan pencari rute tetap jalan saat sinyal lemah. Peta latar dan pencarian tempat Photon tetap butuh internet.
 - **Bagikan rute.** Hasil cari rute punya link sendiri (`/?dari=…&ke=…`) yang bisa dikirim lewat WhatsApp. Penerima langsung melihat rute yang sama.
 - **Semua trayek di satu peta.** 38 trayek (01A sampai 35, ditambah Gegerkalong Girang–KPAD) dan 86 jalur per arah, masing-masing dengan warna dari data OpenStreetMap.
 - **Detail trayek.** Pilih trayek untuk melihat arah pergi dan pulang, panjang jalur, perkiraan waktu tempuh, urutan jalan yang dilewati, dan tempat penting di sekitarnya. Tombol "Putar perjalanan" menjalankan satu angkot dari ujung ke ujung dalam 25 detik, dan panel menunjukkan jalan yang sedang dilewati. Peta umum sengaja tanpa angkot bergerak supaya tetap tenang dan mudah dibaca.
@@ -41,7 +44,7 @@ Ngangkot adalah peta interaktif dan pencari rute untuk 38 trayek angkot Kota Ban
 | Peta | MapLibre GL JS dengan peta dasar vektor OpenFreeMap (gratis, tanpa kunci API) |
 | Data | OpenStreetMap lewat Overpass API |
 | Pencarian tempat | Photon (komoot), gratis tanpa kunci API, ditambah tempat penting dari data sendiri |
-| Tes | Vitest (75 tes untuk geometri, olah data OSM, pencari rute, patokan turun, angkot terdekat, link perjalanan, pencarian tempat, pemutaran dan ringkasan trayek) |
+| Tes | Vitest (87 tes untuk geometri, olah data OSM, pencari rute, patokan turun, angkot terdekat, link perjalanan, ongkos, riwayat, tautan laporan, pencarian tempat, pemutaran dan ringkasan trayek) |
 | Hosting | Situs statis, cocok untuk Vercel |
 
 ## Cara kerja

@@ -303,3 +303,10 @@ ol.legs .alight { display: block; margin-top: 3px; font-size: 14px; }
 :root[data-theme='dark'] .maplibregl-ctrl-group { background: var(--paper); }
 :root[data-theme='dark'] .maplibregl-ctrl-group button + button { border-top-color: var(--line); }
 :root[data-theme='dark'] .maplibregl-ctrl-icon { filter: invert(1); }
+
+/* ---------- tukar Dari/Ke ---------- */
+.od .swap { position: absolute; z-index: 2; right: 10px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--paper); color: var(--accent); box-shadow: var(--shadow-s); cursor: pointer; }
+.od .swap:hover { background: var(--tint-on); }
+.od:has(.swap) .field.picked { padding-right: 44px; }
+.od:has(.swap) .field input { padding-right: 44px; }
+.results .empty:first-child { font-size: 12px; padding-bottom: 2px; }
