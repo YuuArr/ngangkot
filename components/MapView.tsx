@@ -6,16 +6,13 @@ import { PLAYBACK_S, playbackDistance, prepare } from '@/lib/simulation'
 import { positionAt } from '@/lib/geo'
 import { directionEnds } from '@/lib/insights'
 import { NEARBY_M } from '@/lib/nearby'
+import { ngangkotStyle } from '@/lib/mapStyle'
+import type { Wisata } from '@/lib/wisata'
 import type { Place } from '@/lib/geocode'
 import type { Trip } from '@/lib/planner'
 import type { AngkotData, LonLat, PoiKind } from '@/lib/types'
 import { luminance } from './format'
 
-/** Peta dasar vektor gratis tanpa kunci API dari OpenFreeMap. */
-export const STYLE = {
-  light: 'https://tiles.openfreemap.org/styles/positron',
-  dark: 'https://tiles.openfreemap.org/styles/dark',
-}
 const FONT = ['Noto Sans Bold']
 const BANDUNG: [number, number, number, number] = [107.54, -6.99, 107.74, -6.84]
 const FRAME_MS = 50
@@ -24,6 +21,8 @@ const HERE_ZOOM = 15
 const ATTRIB_CLOSE_MS = 2500
 /** Jenis tempat yang diberi label di peta; tempat wisata kecil membuat peta terlalu ramai. */
 const MAP_POI_KINDS = new Set<PoiKind>(['stasiun', 'terminal', 'kampus', 'mal', 'pasar'])
+/** Kamera saat satu tempat wisata dipilih: cukup dekat untuk melihat jalan di sekitarnya. */
+const WISATA_ZOOM = 15.5
 /** Disalin ke public/ oleh scripts/copy-maplibre-worker.mjs. */
 const WORKER_URL = '/maplibre/maplibre-gl-worker.mjs'
 
@@ -37,6 +36,12 @@ export interface PlanView {
   from: Place | null
   to: Place | null
   trip: Trip | null
+}
+
+/** Penanda tempat wisata di tab Wisata. */
+export interface WisataView {
+  list: Wisata[]
+  selected: string | null
 }
 
 interface Props {
@@ -54,6 +59,9 @@ interface Props {
   theme: 'light' | 'dark'
   /** Titik "angkot apa yang lewat sini?", digambar dengan lingkaran jangkauannya. */
   here: LonLat | null
+  /** Tempat wisata yang sedang ditampilkan, atau null di luar tab Wisata. */
+  wisata: WisataView | null
+  onWisata: (id: string) => void
   onProgress: (meters: number) => void
   /** Dipanggil sekali saat angkot sampai di ujung jalur. */
   onEnd: () => void
@@ -93,14 +101,14 @@ function angkotImage(colour: string, dark: boolean): ImageData {
   return g.getImageData(0, 0, w, h)
 }
 
-export default function MapView({ theme, data, selected, highlight, plan, here, playing, restartKey, onPick, onPoint, onProgress, onEnd }: Props) {
+export default function MapView({ theme, data, selected, highlight, plan, here, wisata, playing, restartKey, onPick, onPoint, onWisata, onProgress, onEnd }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MlMap | null>(null)
   const [ready, setReady] = useState(false)
   const prepared = useMemo(() => prepare(data.routes), [data])
-  const live = useRef({ selected, highlight, plan, here, playing, onProgress, onPick, onPoint, onEnd })
+  const live = useRef({ selected, highlight, plan, here, wisata, playing, onProgress, onPick, onPoint, onWisata, onEnd })
   useEffect(() => {
-    live.current = { selected, highlight, plan, here, playing, onProgress, onPick, onPoint, onEnd }
+    live.current = { selected, highlight, plan, here, wisata, playing, onProgress, onPick, onPoint, onWisata, onEnd }
   })
   const sim = useRef(0)
 
@@ -134,7 +142,7 @@ export default function MapView({ theme, data, selected, highlight, plan, here, 
       maplibregl.setWorkerUrl(WORKER_URL)
       const m = new maplibregl.Map({
         container: box.current,
-        style: isDarkScheme() ? STYLE.dark : STYLE.light,
+        style: ngangkotStyle(isDarkScheme() ? 'dark' : 'light'),
         bounds: BANDUNG,
         fitBoundsOptions: { padding: cameraPadding(box.current) },
         attributionControl: { compact: true },
@@ -162,8 +170,11 @@ export default function MapView({ theme, data, selected, highlight, plan, here, 
         applyState(m, data, live.current.selected, live.current.highlight)
         applyPlan(m, live.current.plan)
         applyHere(m, live.current.here)
+        applyWisata(m, live.current.wisata)
       })
       m.on('click', (e: MapMouseEvent) => {
+        const spot = m.queryRenderedFeatures(e.point, { layers: ['wisata-dot', 'wisata-label'] })[0]
+        if (spot) return live.current.onWisata(String(spot.properties.id))
         const hit = pickAt(m, e)
         if (hit) live.current.onPick(hit)
         else live.current.onPoint([e.lngLat.lng, e.lngLat.lat])
@@ -173,6 +184,10 @@ export default function MapView({ theme, data, selected, highlight, plan, here, 
         const refs = [...new Set((e.features ?? []).map(f => String(f.properties?.ref)))]
         tip.setLngLat(e.lngLat).setText(`Trayek ${refs.slice(0, 6).join(', ')}${refs.length > 6 ? ` +${refs.length - 6}` : ''}`).addTo(m)
       })
+      for (const layer of ['wisata-dot', 'wisata-label']) {
+        m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'))
+        m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''))
+      }
       m.on('mouseleave', 'routes-hit', () => {
         m.getCanvas().style.cursor = ''
         tip.remove()
@@ -192,7 +207,7 @@ export default function MapView({ theme, data, selected, highlight, plan, here, 
   useEffect(() => {
     if (shownTheme.current === theme) return
     shownTheme.current = theme
-    mapRef.current?.setStyle(STYLE[theme])
+    mapRef.current?.setStyle(ngangkotStyle(theme))
   }, [theme])
 
   // ---------- perubahan pilihan ----------
@@ -202,7 +217,8 @@ export default function MapView({ theme, data, selected, highlight, plan, here, 
     applyState(map, data, selected, highlight)
     applyPlan(map, plan)
     applyHere(map, here)
-  }, [ready, data, prepared, selected, highlight, plan, here])
+    applyWisata(map, wisata)
+  }, [ready, data, prepared, selected, highlight, plan, here, wisata])
 
   useEffect(() => {
     sim.current = 0
@@ -221,6 +237,12 @@ export default function MapView({ theme, data, selected, highlight, plan, here, 
         ? data.routes.filter(r => highlight.includes(r.ref)).flatMap(r => r.directions.map(d => d.coords))
         : null
     const padding = cameraPadding(map.getContainer())
+    if (wisata && !selected) {
+      const spot = wisata.list.find(w => w.id === wisata.selected)
+      if (spot) map.easeTo({ center: spot.coord, zoom: Math.max(map.getZoom(), WISATA_ZOOM), padding, duration: 700 })
+      else if (wisata.list.length) map.fitBounds(boundsOf([wisata.list.map(w => w.coord)]), { padding, duration: 700, maxZoom: 14 })
+      return
+    }
     if (here && !selected && !planLines?.length) {
       // Tetap di titik yang diklik; trayek yang lewat bisa membentang ke seluruh kota.
       map.easeTo({ center: here, zoom: Math.max(map.getZoom(), HERE_ZOOM), padding, duration: 700 })
@@ -228,7 +250,7 @@ export default function MapView({ theme, data, selected, highlight, plan, here, 
     }
     if (lines) map.fitBounds(boundsOf(lines), { padding, duration: 700, maxZoom: 15 })
     else map.fitBounds(BANDUNG, { padding, duration: 700 })
-  }, [ready, data, selected, highlight, plan, here])
+  }, [ready, data, selected, highlight, plan, here, wisata])
 
   // ---------- satu angkot di detail trayek ----------
   // Peta umum sengaja tanpa angkot bergerak: ratusan titik yang dipercepat lebih mengganggu daripada membantu.
@@ -304,7 +326,7 @@ function addLayers(map: MlMap, routes: GeoJSON.FeatureCollection, data: AngkotDa
   const dark = isDarkScheme()
   const empty = featureCollection([])
   map.addSource('routes', { type: 'geojson', data: routes })
-  for (const id of ['sel', 'sel-other', 'sel-ends', 'sel-pois', 'plan-walk', 'plan-ride', 'plan-pts', 'here', 'vehicles']) map.addSource(id, { type: 'geojson', data: empty })
+  for (const id of ['sel', 'sel-other', 'sel-ends', 'sel-pois', 'plan-walk', 'plan-ride', 'plan-pts', 'here', 'wisata', 'vehicles']) map.addSource(id, { type: 'geojson', data: empty })
 
   for (const r of data.routes) {
     const name = `angkot-${r.ref}`
@@ -369,6 +391,36 @@ function addLayers(map: MlMap, routes: GeoJSON.FeatureCollection, data: AngkotDa
     source: 'here',
     filter: ['==', ['geometry-type'], 'Point'],
     paint: { 'circle-radius': 7, 'circle-color': dark ? '#7fd3b4' : '#0f3d33', 'circle-stroke-width': 3, 'circle-stroke-color': dark ? '#121417' : '#ffffff' },
+  })
+  const ink = dark ? '#7fd3b4' : '#0f3d33'
+  const paper = dark ? '#161a18' : '#ffffff'
+  map.addLayer({
+    id: 'wisata-dot',
+    type: 'circle',
+    source: 'wisata',
+    layout: { 'circle-sort-key': ['case', ['get', 'on'], 1, 0] },
+    paint: {
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, ['case', ['get', 'on'], 11, 5], 15, ['case', ['get', 'on'], 12, 8]],
+      'circle-color': ['case', ['get', 'on'], ink, paper],
+      'circle-stroke-width': ['case', ['get', 'on'], 4, 2.5],
+      'circle-stroke-color': ['case', ['get', 'on'], paper, ink],
+    },
+  })
+  map.addLayer({
+    id: 'wisata-label',
+    type: 'symbol',
+    source: 'wisata',
+    layout: {
+      'text-field': ['get', 'name'],
+      'text-font': FONT,
+      'text-size': ['case', ['get', 'on'], 14, 12.5],
+      'text-anchor': 'left',
+      'text-offset': [0.9, 0],
+      'text-max-width': 12,
+      'text-optional': true,
+      'symbol-sort-key': ['case', ['get', 'on'], 0, 1],
+    },
+    paint: { 'text-color': ink, 'text-halo-color': paper, 'text-halo-width': 2 },
   })
   map.addLayer({
     id: 'vehicle-halo',
@@ -475,6 +527,20 @@ function applyHere(map: MlMap, here: LonLat | null) {
             { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: here } },
           ]
         : [],
+    ),
+  )
+}
+
+function applyWisata(map: MlMap, wisata: WisataView | null) {
+  const src = map.getSource('wisata') as GeoJSONSource | undefined
+  if (!src) return
+  src.setData(
+    featureCollection(
+      (wisata?.list ?? []).map(w => ({
+        type: 'Feature',
+        properties: { id: w.id, name: w.name, on: w.id === wisata?.selected },
+        geometry: { type: 'Point', coordinates: w.coord },
+      })),
     ),
   )
 }

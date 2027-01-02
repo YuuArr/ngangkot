@@ -9,20 +9,23 @@ import { buildNetwork, pickTrips, planTrips, walkingTrip } from '@/lib/planner'
 import { addRecent, parseRecent, RECENT_KEY } from '@/lib/recent'
 import { parseTripQuery, tripQuery } from '@/lib/share'
 import type { AngkotData, LonLat } from '@/lib/types'
+import { accessTo, filterWisata, KIND_LABEL, WISATA, type Wisata, type WisataKind } from '@/lib/wisata'
 import About from './About'
 import Insights from './Insights'
 import Nearby from './Nearby'
 import RouteDetail from './RouteDetail'
 import RouteList from './RouteList'
 import TripPlanner from './TripPlanner'
-import type { PlanView, Selection } from './MapView'
+import WisataPanel from './WisataPanel'
+import type { PlanView, Selection, WisataView } from './MapView'
 
 const MapView = dynamic(() => import('./MapView'), { ssr: false, loading: () => <div className="loading">Memuat peta…</div> })
 
-type Tab = 'plan' | 'list' | 'facts' | 'about'
+type Tab = 'plan' | 'list' | 'wisata' | 'facts' | 'about'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'plan', label: 'Cari rute' },
   { id: 'list', label: 'Trayek' },
+  { id: 'wisata', label: 'Wisata' },
   { id: 'facts', label: 'Fakta' },
   { id: 'about', label: 'Tentang' },
 ]
@@ -32,6 +35,13 @@ type Theme = 'light' | 'dark'
 
 /** Skrip di layout sudah memasang tema tersimpan di <html> sebelum halaman tampil. */
 const currentTheme = (): Theme => (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
+
+/** Membaca "#wisata" atau "#wisata/gedung-sate": `undefined` bila alamat bukan halaman wisata. */
+function parseWisataHash(hash: string): string | null | undefined {
+  const m = hash.match(/^#wisata(?:\/([a-z0-9-]+))?$/)
+  if (!m) return undefined
+  return WISATA.some(w => w.id === m[1]) ? m[1] : null
+}
 
 /** Membaca "#02" atau "#22/3" dari alamat halaman. */
 function parseHash(hash: string, data: AngkotData): Selection | null {
@@ -57,6 +67,8 @@ export default function AngkotApp() {
   const [here, setHere] = useState<LonLat | null>(null)
   const [theme, setTheme] = useState<Theme>(currentTheme)
   const [recent, setRecent] = useState<Place[]>([])
+  const [spot, setSpot] = useState<string | null>(null)
+  const [kind, setKind] = useState<WisataKind | null>(null)
 
   const remember = (p: Place | null) => {
     if (!p) return
@@ -99,6 +111,11 @@ export default function AngkotApp() {
         const sel = parseHash(window.location.hash, d)
         setSelected(sel)
         if (sel) setTab('list')
+        const place = parseWisataHash(window.location.hash)
+        if (place !== undefined) {
+          setTab('wisata')
+          setSpot(place)
+        }
         const shared = sel ? null : parseTripQuery(window.location.search)
         if (shared) {
           setFrom(shared.from)
@@ -136,6 +153,11 @@ export default function AngkotApp() {
       const sel = parseHash(window.location.hash, data)
       setSelected(sel)
       if (sel) setTab('list')
+      const place = parseWisataHash(window.location.hash)
+      if (place !== undefined) {
+        setTab('wisata')
+        setSpot(place)
+      }
     }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
@@ -166,6 +188,19 @@ export default function AngkotApp() {
     window.history.replaceState(null, '', `${window.location.pathname}${query}`)
   }, [data, tab, from, to])
 
+  // Alamat halaman ikut tempat wisata yang dibuka, supaya bisa dibagikan.
+  useEffect(() => {
+    if (!data || tab !== 'wisata' || selected) return
+    window.history.replaceState(null, '', `${window.location.pathname}#wisata${spot ? `/${spot}` : ''}`)
+  }, [data, tab, spot, selected])
+
+  const access = useMemo(() => new Map(data ? WISATA.map(w => [w.id, accessTo(data.routes, w)]) : []), [data])
+  const spotPlace = tab === 'wisata' ? (WISATA.find(w => w.id === spot) ?? null) : null
+  const wisataView = useMemo<WisataView | null>(
+    () => (tab === 'wisata' && !selected ? { list: spot ? WISATA : filterWisata(WISATA, kind), selected: spot } : null),
+    [tab, selected, spot, kind],
+  )
+
   const nearby = useMemo(() => (data && here ? routesNear(data.routes, here) : null), [data, here])
 
   const network = useMemo(() => (data ? buildNetwork(data.routes) : null), [data])
@@ -181,13 +216,18 @@ export default function AngkotApp() {
   const highlight = useMemo(() => {
     if (!data) return null
     if (trip) return trip.refs.length ? trip.refs : null
+    if (tab === 'wisata' && !selected) {
+      const a = spot ? access.get(spot) : null
+      // Tanpa tempat terpilih, semua trayek dipudarkan supaya penanda wisata yang menonjol.
+      return a ? (a.near.length ? a.near.map(n => n.route.ref) : a.nearest ? [a.nearest.route.ref] : []) : []
+    }
     if (nearby && tab === 'list' && !selected) return nearby.length ? nearby.map(n => n.route.ref) : []
     if (street) return data.routes.filter(r => r.directions.some(d => d.streets.some(s => s.name === street))).map(r => r.ref)
     if (tab !== 'list' || !searchTerm) return null
     const poiNames = data.pois.map(p => p.name)
     const refs = data.routes.filter(r => matchRoute(r, searchTerm, poiNames)).map(r => r.ref)
     return refs.length ? refs : null
-  }, [data, street, tab, searchTerm, trip, nearby, selected])
+  }, [data, street, tab, searchTerm, trip, nearby, selected, spot, access])
 
   if (error) return <p className="loading">Data trayek gagal dimuat ({error}). Coba muat ulang halaman.</p>
   if (!data) return <p className="loading">Memuat data trayek…</p>
@@ -195,6 +235,10 @@ export default function AngkotApp() {
   const route = selected && data.routes.find(r => r.ref === selected.ref)
   const status = route
     ? `Trayek ${route.ref}`
+    : tab === 'wisata'
+      ? spotPlace
+        ? spotPlace.name
+        : `${wisataView?.list.length ?? 0} tempat wisata`
     : tab === 'plan'
       ? trip
         ? trip.refs.length
@@ -208,6 +252,10 @@ export default function AngkotApp() {
       : `${data.routes.length} trayek angkot Kota Bandung`
   const hint = route
     ? 'Titik bulat besar menandai awal dan akhir jalur. Putar perjalanan dari panel untuk melihat angkotnya melaju.'
+    : tab === 'wisata'
+      ? spotPlace
+        ? 'Garis berwarna adalah trayek yang lewat dekat tempat ini. Klik penanda lain untuk pindah tempat.'
+        : 'Klik penanda di peta atau nama di daftar untuk melihat angkot yang lewat di sana.'
     : nearby && tab === 'list'
       ? 'Lingkaran menandai jarak 200 m dari titik yang diklik. Klik tempat lain untuk mencoba titik lain.'
       : trip
@@ -218,7 +266,17 @@ export default function AngkotApp() {
     if (id !== 'list') select(null)
     if (id !== 'facts') setStreet(null)
     setHere(null)
+    if (id !== 'wisata') setSpot(null)
     setTab(id)
+  }
+
+  const goTo = (place: Wisata) => {
+    const p: Place = { name: place.name, detail: KIND_LABEL[place.kind], coord: place.coord }
+    setTo(p)
+    setChosen(0)
+    remember(p)
+    setSpot(null)
+    setTab('plan')
   }
 
   return (
@@ -269,6 +327,16 @@ export default function AngkotApp() {
               onRoute={(ref, dir) => select({ ref, dir })}
               shareUrl={from && to ? `${window.location.origin}${window.location.pathname}${tripQuery(from, to)}` : null}
             />
+          ) : tab === 'wisata' && !route ? (
+            <WisataPanel
+              access={access}
+              kind={kind}
+              selected={spotPlace}
+              onKind={setKind}
+              onSelect={setSpot}
+              onRoute={(ref, dir) => select({ ref, dir })}
+              onGo={goTo}
+            />
           ) : tab === 'about' ? (
             <About data={data} />
           ) : tab === 'facts' ? (
@@ -309,9 +377,19 @@ export default function AngkotApp() {
           restartKey={restartKey}
           onPick={select}
           here={tab === 'list' && !selected ? here : null}
+          wisata={wisataView}
+          onWisata={id => {
+            select(null)
+            setHere(null)
+            setStreet(null)
+            setTab('wisata')
+            setSpot(id)
+          }}
           onPoint={coord => {
             // Saat perjalanan sedang ditampilkan, klik di peta tidak boleh membuang hasil pencarian.
             if (tab === 'plan' && trip) return
+            // Di tab Wisata, klik yang meleset dari penanda tidak memindahkan pengguna ke tab lain.
+            if (tab === 'wisata') return
             select(null)
             setStreet(null)
             setTab('list')

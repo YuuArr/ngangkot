@@ -19,6 +19,7 @@ Ngangkot adalah peta interaktif dan pencari rute untuk 38 trayek angkot Kota Ban
 
 - **Cari rute.** Pakai lokasi GPS atau ketik titik awal, lalu ketik tujuan. Ngangkot mencarikan angkot yang lewat, paling banyak dua kali pindah angkot, lengkap dengan jalan kaki ke tempat naik, tempat turun dan jam perkiraan. Karena angkot tidak punya halte, setiap langkah menyebut patokan terdekat, misalnya "Bilang 'kiri' di depan MBA ITB, Jalan Tamansari". Lokasi hanya dipakai di perangkat; teks pencarian dikirim ke [Photon](https://photon.komoot.io).
 - **Dibandingkan dengan sumber lain.** Setiap trayek dicocokkan dengan daftar jalan [infobdg](https://www.infobdg.com/v2/info-kota/transportasi/trayek-angkot-bandung/) dan nama lapangan dari [peta angkot Transport for Bandung bersama Dishub Kota Bandung (2023)](https://transportforbandung.org/assets/peta/Peta_Angkot_Bandung.pdf). Secara keseluruhan 80% jalan yang disebut infobdg juga dilewati jalur OSM; perbedaannya ditampilkan di detail trayek.
+- **Wisata naik angkot.** Tab Wisata berisi 23 tempat yang sering dikunjungi di Kota Bandung, dari Gedung Sate sampai Saung Angklung Udjo, bisa disaring per jenis. Setiap tempat menunjukkan trayek yang lewat kurang dari 400 m, jalan tempat turun dan jarak jalan kakinya, dan tombol "Cari rute ke sini". Tempat yang jauh dari jalur angkot (Tahura, Saung Angklung Udjo) diberi tahu terus terang. Jam buka dan harga tiket sengaja tidak disimpan karena sering berubah. Link `/#wisata/gedung-sate` membuka satu tempat langsung.
 - **Angkot apa yang lewat sini?** Klik tempat mana saja di peta, atau pakai lokasi GPS, untuk melihat trayek yang jalurnya kurang dari 200 m dari titik itu, terdekat di atas.
 - **Ongkos dan riwayat.** Setiap pilihan perjalanan menampilkan perkiraan ongkos per angkot dan totalnya, dari [gambaran tarif Transport for Bandung](https://transportforbandung.org/peta/angkot) (bukan tarif resmi). Tombol tukar membalik Dari dan Ke, dan lima tempat terakhir ditawarkan lagi saat kolom masih kosong. Riwayat hanya disimpan di perangkat.
 - **Laporkan rute salah.** Detail trayek dan hasil cari rute punya tautan ke isu GitHub berisi templat, supaya koreksi dari warga tercatat terbuka.
@@ -41,10 +42,10 @@ Ngangkot adalah peta interaktif dan pencari rute untuk 38 trayek angkot Kota Ban
 | Bagian | Pilihan |
 | --- | --- |
 | Framework | Next.js 16 (App Router), React 19, TypeScript |
-| Peta | MapLibre GL JS dengan peta dasar vektor OpenFreeMap (gratis, tanpa kunci API) |
+| Peta | MapLibre GL JS dengan gaya peta buatan sendiri (`lib/mapStyle.ts`, terang dan gelap) di atas data vektor OpenFreeMap (gratis, tanpa kunci API) |
 | Data | OpenStreetMap lewat Overpass API |
 | Pencarian tempat | Photon (komoot), gratis tanpa kunci API, ditambah tempat penting dari data sendiri |
-| Tes | Vitest (87 tes untuk geometri, olah data OSM, pencari rute, patokan turun, angkot terdekat, link perjalanan, ongkos, riwayat, tautan laporan, pencarian tempat, pemutaran dan ringkasan trayek) |
+| Tes | Vitest (93 tes untuk geometri, data wisata dan angkot ke tempat wisata, olah data OSM, pencari rute, patokan turun, angkot terdekat, link perjalanan, ongkos, riwayat, tautan laporan, pencarian tempat, pemutaran dan ringkasan trayek) |
 | Hosting | Situs statis, cocok untuk Vercel |
 
 ## Cara kerja
@@ -102,6 +103,7 @@ Tidak perlu variabel lingkungan atau kunci API.
 - Pencari rute memakai jarak garis lurus ditambah 30% untuk jalan kaki dan menganggap menunggu angkot 5 menit, jadi waktunya perkiraan kasar.
 - Jalur trayek 11B, 20 dan 27 paling banyak berbeda dengan daftar jalan infobdg (kurang dari 60% jalan cocok). Belum jelas sumber mana yang lebih baru, jadi jalur OSM tidak diubah dan perbedaannya ditampilkan.
 - Menurut infobdg dan peta Dishub 2023, trayek 07 dan 08 jarang menempuh rute penuh; di lapangan dikenal sebagai Gasibu – Ciwastra dan Kiara Artha – Leuwipanjang.
+- Letak tempat wisata dari OpenStreetMap; titik Tahura Djuanda masih perkiraan sekitar gerbang Dago Pakar.
 - Portal data resmi Pemkot Bandung (data.bandung.go.id) tidak bisa diakses saat data ini dibuat, jadi belum dipakai sebagai pembanding.
 
 ## Lisensi
